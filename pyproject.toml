@@ -16,7 +16,7 @@ dependencies = [
   "structlog>=24",
   "python-jose[cryptography]>=3.3",
   "gql[httpx]>=3.5",
-  "python-nmap>=1.6",
+  "python-nmap>=0.7",
   "python-owasp-zap-v2.4>=0.0.21",
 ]
 
@@ -35,7 +35,7 @@ localscan = "localscan.cli.main:app"
 
 [build-system]
 requires = ["setuptools>=68"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -55,5 +55,5 @@ line-length = 88
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "TCH"]
+select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]

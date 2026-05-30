@@ -136,19 +136,19 @@ docs:  README, docstrings
 
 ## What has been built (update as waves complete)
 
-- [ ] Wave 0 — scaffold
-- [ ] Wave 1A — store models
-- [ ] Wave 1B — base ABCs
-- [ ] Wave 1C — CLI skeleton
-- [ ] Wave 2A — port scanner
-- [ ] Wave 2B — HTTP/REST scanner
-- [ ] Wave 2C — GraphQL scanner
-- [ ] Wave 2D — WS/gRPC scanner
-- [ ] Wave 2E — webapp scanner
-- [ ] Wave 3A — SQLi exploit
-- [ ] Wave 3B — IDOR exploit
-- [ ] Wave 3C — SSRF exploit
-- [ ] Wave 3D — auth bypass exploit
-- [ ] Wave 4A — orchestrator
-- [ ] Wave 4B — report renderer
-- [ ] Wave 5  — integration + polish
+- [x] Wave 0 — scaffold
+- [x] Wave 1A — store models
+- [x] Wave 1B — base ABCs
+- [x] Wave 1C — CLI skeleton
+- [x] Wave 2A — port scanner
+- [x] Wave 2B — HTTP/REST scanner
+- [x] Wave 2C — GraphQL scanner
+- [x] Wave 2D — WS/gRPC scanner
+- [x] Wave 2E — webapp scanner
+- [x] Wave 3A — SQLi exploit
+- [x] Wave 3B — IDOR exploit
+- [x] Wave 3C — SSRF exploit
+- [x] Wave 3D — auth bypass exploit
+- [x] Wave 4A — orchestrator
+- [x] Wave 4B — report renderer
+- [x] Wave 5  — integration + polish
