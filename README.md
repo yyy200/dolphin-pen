@@ -1,5 +1,7 @@
 # localscan
 
+![localscan logo](logo.png)
+
 A developer-facing CLI pen-testing tool. Scans services running on localhost,
 auto-exploits where safe, and produces a structured report of findings.
 
