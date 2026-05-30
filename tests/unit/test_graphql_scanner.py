@@ -1,4 +1,4 @@
-"""Unit tests for localscan/modules/graphql.py."""
+"""Unit tests for dolphin_pen/modules/graphql.py."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
-from localscan.modules.base import Protocol, Service, Severity, Target
-from localscan.modules.graphql import GraphQLScanner
+from dolphin_pen.modules.base import Protocol, Service, Severity, Target
+from dolphin_pen.modules.graphql import GraphQLScanner
 
 
 # ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
-"""SQLAlchemy ORM models for localscan data persistence.
+"""SQLAlchemy ORM models for dolphin_pen data persistence.
 
 Three tables are defined here:
-  - scan_sessions  — one row per localscan invocation
+  - scan_sessions  — one row per dolphin_pen invocation
   - findings       — one row per discovered vulnerability / info item
   - exploit_attempts — one row per exploit run against a finding
 """
@@ -22,7 +22,7 @@ __all__ = [
 
 
 class Base(DeclarativeBase):
-    """Shared declarative base for all localscan ORM models."""
+    """Shared declarative base for all dolphin_pen ORM models."""
 
 
 class ScanSessionORM(Base):
@@ -83,7 +83,7 @@ class ExploitAttemptORM(Base):
     Attributes:
         id: UUID4 string, primary key.
         finding_id: Foreign key referencing ``findings.id``.
-        exploit_class: Fully-qualified name of the :class:`~localscan.exploits.base.Exploit`
+        exploit_class: Fully-qualified name of the :class:`~dolphin_pen.exploits.base.Exploit`
             subclass that was run.
         outcome: One of ``"success"``, ``"fail"``, or ``"error"``.
         output: Raw text output / stdout captured from the exploit run.

@@ -1,4 +1,4 @@
-"""Banner grab and tech-stack heuristics for localscan.
+"""Banner grab and tech-stack heuristics for dolphin_pen.
 
 This module provides lightweight, non-destructive probes that collect
 service metadata *before* any full scanner module is invoked.

@@ -1,4 +1,4 @@
-"""Orchestrator, ScopeGuard, RateLimiter, and ScanConfig for localscan.
+"""Orchestrator, ScopeGuard, RateLimiter, and ScanConfig for dolphin_pen.
 
 This module wires together scanner modules, exploit runners, and DB
 persistence into a single :class:`ScanOrchestrator.run` call.
@@ -21,24 +21,24 @@ from uuid import uuid4
 import structlog
 from pydantic import BaseModel
 
-from localscan.exceptions import OutOfScopeError
-from localscan.exploits.auth_bypass import (
+from dolphin_pen.exceptions import OutOfScopeError
+from dolphin_pen.exploits.auth_bypass import (
     DefaultCredsExploit,
     JwtBruteExploit,
     JwtNoneExploit,
 )
-from localscan.exploits.base import Exploit, ExploitResult
-from localscan.exploits.idor import IdorExploit
-from localscan.exploits.sqli import SqliExploit
-from localscan.exploits.ssrf import SsrfExploit
-from localscan.modules.base import RawFinding, Scanner, Service, Target
-from localscan.modules.graphql import GraphQLScanner
-from localscan.modules.http_api import HttpApiScanner
-from localscan.modules.port import PortScanner
-from localscan.modules.webapp import WebAppScanner
-from localscan.modules.ws_grpc import WsGrpcScanner
-from localscan.store.db import get_engine, get_session, init_db
-from localscan.store.models import ExploitAttemptORM, FindingORM, ScanSessionORM
+from dolphin_pen.exploits.base import Exploit, ExploitResult
+from dolphin_pen.exploits.idor import IdorExploit
+from dolphin_pen.exploits.sqli import SqliExploit
+from dolphin_pen.exploits.ssrf import SsrfExploit
+from dolphin_pen.modules.base import RawFinding, Scanner, Service, Target
+from dolphin_pen.modules.graphql import GraphQLScanner
+from dolphin_pen.modules.http_api import HttpApiScanner
+from dolphin_pen.modules.port import PortScanner
+from dolphin_pen.modules.webapp import WebAppScanner
+from dolphin_pen.modules.ws_grpc import WsGrpcScanner
+from dolphin_pen.store.db import get_engine, get_session, init_db
+from dolphin_pen.store.models import ExploitAttemptORM, FindingORM, ScanSessionORM
 
 __all__ = [
     "ScopeGuard",
@@ -86,7 +86,7 @@ class ScopeGuard:
             return
         raise OutOfScopeError(
             f"Target '{host}' is outside localhost scope. "
-            "localscan only scans 127.0.0.0/8 and ::1."
+            "dolphin_pen only scans 127.0.0.0/8 and ::1."
         )
 
 
@@ -195,11 +195,11 @@ class ScanOrchestrator:
 
     1. Validates the target with :class:`ScopeGuard`.
     2. Creates a ``ScanSessionORM`` record in the database.
-    3. Runs :class:`~localscan.modules.port.PortScanner` to discover
+    3. Runs :class:`~dolphin_pen.modules.port.PortScanner` to discover
        open services.
     4. Fans out the remaining active scanners concurrently.
-    5. Persists each :class:`~localscan.modules.base.RawFinding` as a
-       :class:`~localscan.store.models.FindingORM`.
+    5. Persists each :class:`~dolphin_pen.modules.base.RawFinding` as a
+       :class:`~dolphin_pen.store.models.FindingORM`.
     6. Runs applicable exploits (respecting ``exploit_mode`` and
        ``safe_to_auto``).
     7. Marks the session as ``"complete"``.
@@ -237,7 +237,7 @@ class ScanOrchestrator:
         Args:
             config: Optional :class:`ScanConfig`; uses defaults if omitted.
             db_path: Optional path to the SQLite file; defers to
-                :func:`~localscan.store.db.get_engine` resolution order when
+                :func:`~dolphin_pen.store.db.get_engine` resolution order when
                 ``None``.
         """
         self.config = config or ScanConfig()
@@ -253,7 +253,7 @@ class ScanOrchestrator:
         """Return instantiated scanner objects according to ``config.modules``.
 
         Returns:
-            A list of :class:`~localscan.modules.base.Scanner` instances for
+            A list of :class:`~dolphin_pen.modules.base.Scanner` instances for
             all configured modules.
         """
         if self.config.modules == ["all"]:
@@ -270,7 +270,7 @@ class ScanOrchestrator:
         """Return instantiated exploit objects for all registered exploits.
 
         Returns:
-            A list of :class:`~localscan.exploits.base.Exploit` instances.
+            A list of :class:`~dolphin_pen.exploits.base.Exploit` instances.
         """
         return [cls() for cls in self.ALL_EXPLOITS]
 
@@ -363,13 +363,13 @@ class ScanOrchestrator:
         1. :class:`ScopeGuard` validation — raises immediately if out of scope.
         2. Create a ``ScanSessionORM`` record with ``status="running"``.
         3. Determine active scanner set from ``config.modules``.
-        4. Run :class:`~localscan.modules.port.PortScanner`.discover first to
+        4. Run :class:`~dolphin_pen.modules.port.PortScanner`.discover first to
            get the service list.
         5. Fan out all remaining scanners concurrently across discovered
            services via ``asyncio.gather(..., return_exceptions=True)``.
         6. Log module exceptions at WARNING level; never let one crash the
            scan.
-        7. Persist all :class:`~localscan.modules.base.RawFinding` objects to
+        7. Persist all :class:`~dolphin_pen.modules.base.RawFinding` objects to
            the database.
         8. If ``exploit_mode != NONE``, run applicable exploits: safe ones
            automatically, unsafe ones are flagged for manual review.
@@ -380,7 +380,7 @@ class ScanOrchestrator:
                 ``127.0.0.0/8`` or ``::1``.
 
         Returns:
-            The completed :class:`~localscan.store.models.ScanSessionORM`
+            The completed :class:`~dolphin_pen.store.models.ScanSessionORM`
             object.
 
         Raises:
@@ -564,13 +564,13 @@ class ScanOrchestrator:
     ) -> None:
         """Run applicable exploits against all discovered services.
 
-        For each :class:`~localscan.exploits.base.Exploit` in
+        For each :class:`~dolphin_pen.exploits.base.Exploit` in
         :attr:`ALL_EXPLOITS`:
 
         * Calls ``exploit.check(service)``; skips services where ``False``.
         * If ``safe_to_auto = True`` (and ``exploit_mode == AUTO``), runs
           ``exploit.execute(service)`` and persists an
-          :class:`~localscan.store.models.ExploitAttemptORM`.
+          :class:`~dolphin_pen.store.models.ExploitAttemptORM`.
         * Otherwise, logs "manual confirmation required" and stores the
           attempt record with outcome ``"fail"`` (not run).
 
@@ -578,7 +578,7 @@ class ScanOrchestrator:
             session_id: UUID string of the parent scan session.
             services: List of discovered services to probe.
             finding_orm_map: Pairs of persisted :class:`FindingORM` and the
-                original :class:`~localscan.modules.base.RawFinding` (used to
+                original :class:`~dolphin_pen.modules.base.RawFinding` (used to
                 link exploit attempts to findings).
         """
         exploits = self._active_exploits()

@@ -1,4 +1,4 @@
-"""Unit tests for localscan.report.renderer."""
+"""Unit tests for dolphin_pen.report.renderer."""
 
 from __future__ import annotations
 
@@ -7,14 +7,14 @@ from datetime import datetime
 
 import pytest
 
-from localscan.report.renderer import (
+from dolphin_pen.report.renderer import (
     ReportFormat,
     render,
     render_html,
     render_json,
     render_markdown,
 )
-from localscan.store.models import FindingORM, ScanSessionORM
+from dolphin_pen.store.models import FindingORM, ScanSessionORM
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ def test_render_markdown_has_header(
     sample_session: ScanSessionORM, sample_findings: list[FindingORM]
 ) -> None:
     result = render_markdown(sample_session, sample_findings)
-    assert result.startswith("# localscan Report")
+    assert result.startswith("# dolphin_pen Report")
 
 
 def test_render_markdown_remediation_present(
@@ -229,7 +229,7 @@ def test_render_dispatcher(
     sample_session: ScanSessionORM, sample_findings: list[FindingORM]
 ) -> None:
     assert render(sample_session, sample_findings, ReportFormat.JSON).startswith("{")
-    assert "# localscan" in render(
+    assert "# dolphin_pen" in render(
         sample_session, sample_findings, ReportFormat.MARKDOWN
     )
     assert "<html" in render(
@@ -241,7 +241,7 @@ def test_render_default_is_markdown(
     sample_session: ScanSessionORM, sample_findings: list[FindingORM]
 ) -> None:
     result = render(sample_session, sample_findings)
-    assert "# localscan Report" in result
+    assert "# dolphin_pen Report" in result
 
 
 # ---------------------------------------------------------------------------

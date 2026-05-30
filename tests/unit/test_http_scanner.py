@@ -1,4 +1,4 @@
-"""Unit tests for localscan/modules/http_api.py."""
+"""Unit tests for dolphin_pen/modules/http_api.py."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from localscan.modules.base import Protocol, RawFinding, Service, Severity, Target
-from localscan.modules.http_api import HttpApiScanner, _looks_like_jwt, tool_available
+from dolphin_pen.modules.base import Protocol, RawFinding, Service, Severity, Target
+from dolphin_pen.modules.http_api import HttpApiScanner, _looks_like_jwt, tool_available
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +146,7 @@ async def test_discover_http_service(mocker) -> None:
             httpx.ConnectError("refused"),               # https probe
         ]
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     target = Target(host="127.0.0.1", port=3000)
     services = await scanner.discover(target)
@@ -165,7 +165,7 @@ async def test_discover_https_service(mocker) -> None:
             _mock_response(200),             # https probe succeeds
         ]
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     target = Target(host="127.0.0.1", port=443)
     services = await scanner.discover(target)
@@ -179,7 +179,7 @@ async def test_discover_both_protocols(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=[_mock_response(200), _mock_response(200)]
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     target = Target(host="127.0.0.1", port=8080)
     services = await scanner.discover(target)
@@ -192,7 +192,7 @@ async def test_discover_connection_refused(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=httpx.ConnectError("connection refused")
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     target = Target(host="127.0.0.1", port=9999)
     services = await scanner.discover(target)
@@ -205,7 +205,7 @@ async def test_discover_timeout(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=httpx.TimeoutException("timed out")
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     target = Target(host="127.0.0.1", port=9998)
     services = await scanner.discover(target)
@@ -227,7 +227,7 @@ async def test_check_openapi_found(mocker) -> None:
         raise httpx.ConnectError("not found")
 
     ctx, client = _make_async_client_context(get_side_effect=get_side_effect)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_openapi("http://127.0.0.1:3000")
     assert any("OpenAPI" in f.title for f in findings)
@@ -240,7 +240,7 @@ async def test_check_openapi_not_found(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(404)
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_openapi("http://127.0.0.1:3000")
     assert findings == []
@@ -252,7 +252,7 @@ async def test_check_openapi_connection_error(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=httpx.ConnectError("refused")
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_openapi("http://127.0.0.1:3000")
     assert findings == []
@@ -274,7 +274,7 @@ async def test_check_cors_wildcard(mocker) -> None:
         },
     )
     ctx, client = _make_async_client_context(options_return_value=wildcard_resp)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_cors("http://127.0.0.1:3000")
     assert any("CORS" in f.title for f in findings)
@@ -299,7 +299,7 @@ async def test_check_cors_origin_reflection(mocker) -> None:
         return _mock_response(200, headers={})
 
     ctx, client = _make_async_client_context(options_side_effect=options_side_effect)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_cors("http://127.0.0.1:3000")
     assert any("reflection" in f.title.lower() for f in findings)
@@ -319,7 +319,7 @@ async def test_check_cors_null_origin(mocker) -> None:
         return _mock_response(200, headers={})
 
     ctx, client = _make_async_client_context(options_side_effect=options_side_effect)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_cors("http://127.0.0.1:3000")
     assert any("null" in f.title.lower() for f in findings)
@@ -332,7 +332,7 @@ async def test_check_cors_clean(mocker) -> None:
     ctx, client = _make_async_client_context(
         options_side_effect=_mock_response(200, headers={})
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_cors("http://127.0.0.1:3000")
     assert findings == []
@@ -349,10 +349,10 @@ async def test_check_rate_limit_no_429(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(200)
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     # asyncio.gather is called internally — patch it to return 20 x 200 responses
     mocker.patch(
-        "localscan.modules.http_api.asyncio.gather",
+        "dolphin_pen.modules.http_api.asyncio.gather",
         new=AsyncMock(return_value=[_mock_response(200) for _ in range(20)]),
     )
     scanner = HttpApiScanner()
@@ -366,9 +366,9 @@ async def test_check_rate_limit_with_429(mocker) -> None:
     """_check_rate_limit returns no findings when 429 is seen."""
     responses = [_mock_response(200) for _ in range(19)] + [_mock_response(429)]
     ctx, client = _make_async_client_context()
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     mocker.patch(
-        "localscan.modules.http_api.asyncio.gather",
+        "dolphin_pen.modules.http_api.asyncio.gather",
         new=AsyncMock(return_value=responses),
     )
     scanner = HttpApiScanner()
@@ -387,7 +387,7 @@ async def test_check_security_headers_missing(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(200, headers={})
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     service = Service(host="127.0.0.1", port=3000, protocol=Protocol.HTTP)
     findings = await scanner._check_security_headers("http://127.0.0.1:3000", service)
@@ -405,7 +405,7 @@ async def test_check_security_headers_https_includes_hsts(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(200, headers={})
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     service = Service(host="127.0.0.1", port=3000, protocol=Protocol.HTTPS)
     findings = await scanner._check_security_headers("https://127.0.0.1:3000", service)
@@ -419,7 +419,7 @@ async def test_check_security_headers_http_no_hsts(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(200, headers={})
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     service = Service(host="127.0.0.1", port=3000, protocol=Protocol.HTTP)
     findings = await scanner._check_security_headers("http://127.0.0.1:3000", service)
@@ -440,7 +440,7 @@ async def test_check_security_headers_all_present(mocker) -> None:
         },
     )
     ctx, client = _make_async_client_context(get_return_value=full_headers_resp)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     service = Service(host="127.0.0.1", port=3000, protocol=Protocol.HTTPS)
     findings = await scanner._check_security_headers("https://127.0.0.1:3000", service)
@@ -455,7 +455,7 @@ async def test_check_security_headers_all_present(mocker) -> None:
 @pytest.mark.asyncio
 async def test_nuclei_not_installed(mocker) -> None:
     """_check_nuclei returns an INFO finding when nuclei is not on PATH."""
-    mocker.patch("localscan.modules.http_api.tool_available", return_value=False)
+    mocker.patch("dolphin_pen.modules.http_api.tool_available", return_value=False)
     scanner = HttpApiScanner()
     findings = await scanner._check_nuclei("http://127.0.0.1:3000")
     assert len(findings) == 1
@@ -470,9 +470,9 @@ async def test_nuclei_installed_parses_output(mocker) -> None:
         '{"info": {"name": "CVE-2021-1234", "severity": "high", '
         '"description": "Remote code execution", "remediation": "Patch now"}}'
     )
-    mocker.patch("localscan.modules.http_api.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.http_api.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.http_api.run_tool",
+        "dolphin_pen.modules.http_api.run_tool",
         new=AsyncMock(return_value=(0, nuclei_line + "\n", "")),
     )
     scanner = HttpApiScanner()
@@ -487,9 +487,9 @@ async def test_nuclei_timeout_handled(mocker) -> None:
     """_check_nuclei handles asyncio.TimeoutError without crashing."""
     import asyncio
 
-    mocker.patch("localscan.modules.http_api.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.http_api.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.http_api.run_tool",
+        "dolphin_pen.modules.http_api.run_tool",
         new=AsyncMock(side_effect=asyncio.TimeoutError),
     )
     scanner = HttpApiScanner()
@@ -508,7 +508,7 @@ async def test_check_auth_headers_unauth_endpoint(mocker) -> None:
     """_check_auth_headers flags HIGH when /api/users returns 200 without auth."""
     unauth_resp = _mock_response(200, text='{"users": []}')
     ctx, client = _make_async_client_context(get_return_value=unauth_resp)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_auth_headers("http://127.0.0.1:3000")
     assert any(f.severity == Severity.HIGH for f in findings)
@@ -521,7 +521,7 @@ async def test_check_auth_headers_401_no_finding(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(401)
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_auth_headers("http://127.0.0.1:3000")
     high_findings = [f for f in findings if f.severity == Severity.HIGH]
@@ -544,7 +544,7 @@ async def test_check_idor_detected(mocker) -> None:
         return _mock_response(404)
 
     ctx, client = _make_async_client_context(get_side_effect=get_side_effect)
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_idor("http://127.0.0.1:3000")
     assert any(f.severity == Severity.HIGH for f in findings)
@@ -557,7 +557,7 @@ async def test_check_idor_baseline_not_found(mocker) -> None:
     ctx, client = _make_async_client_context(
         get_side_effect=_mock_response(404)
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_idor("http://127.0.0.1:3000")
     assert findings == []
@@ -579,7 +579,7 @@ async def test_check_mass_assignment_vulnerable(mocker) -> None:
             json_data={"id": 1, "role": "admin", "is_admin": True},
         )
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_mass_assignment("http://127.0.0.1:3000")
     assert any("Mass assignment" in f.title for f in findings)
@@ -597,7 +597,7 @@ async def test_check_mass_assignment_not_reflected(mocker) -> None:
             json_data={"id": 1, "name": "item"},
         )
     )
-    mocker.patch("localscan.modules.http_api.httpx.AsyncClient", return_value=ctx)
+    mocker.patch("dolphin_pen.modules.http_api.httpx.AsyncClient", return_value=ctx)
     scanner = HttpApiScanner()
     findings = await scanner._check_mass_assignment("http://127.0.0.1:3000")
     assert findings == []
@@ -675,4 +675,4 @@ def test_looks_like_jwt_invalid() -> None:
 
 def test_tool_available_absent() -> None:
     """tool_available returns False for a guaranteed-missing binary name."""
-    assert tool_available("__localscan_definitely_no_such_binary__") is False
+    assert tool_available("__dolphin_pen_definitely_no_such_binary__") is False

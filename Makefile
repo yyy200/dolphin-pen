@@ -7,11 +7,11 @@ test:
 	pytest tests/unit -v
 
 test-integration:
-	LOCALSCAN_RUN_INTEGRATION=1 pytest tests/integration -v
+	DOLPHIN_PEN_RUN_INTEGRATION=1 pytest tests/integration -v
 
 lint:
-	ruff check localscan/
-	mypy --strict localscan/
+	ruff check dolphin_pen/
+	mypy --strict dolphin_pen/
 
 scan:
-	localscan scan --target localhost:$(PORT)
+	dolphin-pen scan --target localhost:$(PORT)

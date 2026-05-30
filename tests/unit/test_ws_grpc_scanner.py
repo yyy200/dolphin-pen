@@ -1,4 +1,4 @@
-"""Unit tests for localscan/modules/ws_grpc.py."""
+"""Unit tests for dolphin_pen/modules/ws_grpc.py."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from localscan.modules.base import Protocol, Service, Severity, Target
-from localscan.modules.ws_grpc import WsGrpcScanner
+from dolphin_pen.modules.base import Protocol, Service, Severity, Target
+from dolphin_pen.modules.ws_grpc import WsGrpcScanner
 
 
 # ---------------------------------------------------------------------------
@@ -63,7 +63,7 @@ def _make_ws_cm() -> MagicMock:
 async def test_discover_websocket(scanner: WsGrpcScanner, target: Target, mocker: MagicMock) -> None:
     """discover() returns a WebSocket Service when websockets.connect succeeds."""
     cm = _make_ws_cm()
-    mocker.patch("localscan.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
+    mocker.patch("dolphin_pen.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
         __aenter__=AsyncMock(return_value=None),
         __aexit__=AsyncMock(return_value=False),
     ))
@@ -129,7 +129,7 @@ async def test_ws_no_origin_finding(
     """scan() produces a MEDIUM finding when no-origin connection succeeds."""
     cm = _make_ws_cm()
     mocker.patch("websockets.connect", return_value=cm)
-    mocker.patch("localscan.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
+    mocker.patch("dolphin_pen.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
         __aenter__=AsyncMock(return_value=None),
         __aexit__=AsyncMock(return_value=False),
     ))
@@ -162,7 +162,7 @@ async def test_ws_evil_origin_accepted(
     """_check_ws_origin_bypass returns a HIGH finding when evil origin is accepted."""
     cm = _make_ws_cm()
     mocker.patch("websockets.connect", return_value=cm)
-    mocker.patch("localscan.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
+    mocker.patch("dolphin_pen.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
         __aenter__=AsyncMock(return_value=None),
         __aexit__=AsyncMock(return_value=False),
     ))
@@ -227,7 +227,7 @@ async def test_ws_message_injection_no_echo(
     mock_ws.close = AsyncMock(return_value=None)
 
     mocker.patch("websockets.connect", return_value=mock_ws)
-    mocker.patch("localscan.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
+    mocker.patch("dolphin_pen.modules.ws_grpc.asyncio.timeout", return_value=MagicMock(
         __aenter__=AsyncMock(return_value=mock_ws),
         __aexit__=AsyncMock(return_value=False),
     ))
@@ -248,11 +248,11 @@ async def test_grpc_reflection_with_grpcurl(
 ) -> None:
     """_check_grpc_reflection returns a MEDIUM finding when reflection responds."""
     mocker.patch(
-        "localscan.modules.ws_grpc.tool_available",
+        "dolphin_pen.modules.ws_grpc.tool_available",
         return_value=True,
     )
     mocker.patch(
-        "localscan.modules.ws_grpc.run_tool",
+        "dolphin_pen.modules.ws_grpc.run_tool",
         AsyncMock(
             return_value=(
                 0,
@@ -276,7 +276,7 @@ async def test_grpc_no_grpcurl(
 ) -> None:
     """_check_grpc_reflection returns an INFO finding when grpcurl is not installed."""
     mocker.patch(
-        "localscan.modules.ws_grpc.tool_available",
+        "dolphin_pen.modules.ws_grpc.tool_available",
         return_value=False,
     )
 
@@ -292,9 +292,9 @@ async def test_grpc_reflection_disabled(
     scanner: WsGrpcScanner, grpc_service: Service, mocker: MagicMock
 ) -> None:
     """_check_grpc_reflection returns empty list when reflection is not available."""
-    mocker.patch("localscan.modules.ws_grpc.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.ws_grpc.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.ws_grpc.run_tool",
+        "dolphin_pen.modules.ws_grpc.run_tool",
         AsyncMock(return_value=(1, "", "server does not support reflection")),
     )
 
@@ -308,11 +308,11 @@ async def test_grpc_unauth_method_found(
     scanner: WsGrpcScanner, grpc_service: Service, mocker: MagicMock
 ) -> None:
     """_check_grpc_unauth returns HIGH findings for unauthenticated methods."""
-    mocker.patch("localscan.modules.ws_grpc.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.ws_grpc.tool_available", return_value=True)
 
     # First call: list services; second: list methods; third: call method
     mocker.patch(
-        "localscan.modules.ws_grpc.run_tool",
+        "dolphin_pen.modules.ws_grpc.run_tool",
         AsyncMock(
             side_effect=[
                 (0, "hello.HelloService", ""),           # list services
@@ -334,9 +334,9 @@ async def test_grpc_unauth_all_protected(
     scanner: WsGrpcScanner, grpc_service: Service, mocker: MagicMock
 ) -> None:
     """_check_grpc_unauth returns empty list when all methods require credentials."""
-    mocker.patch("localscan.modules.ws_grpc.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.ws_grpc.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.ws_grpc.run_tool",
+        "dolphin_pen.modules.ws_grpc.run_tool",
         AsyncMock(
             side_effect=[
                 (0, "hello.HelloService", ""),
@@ -356,9 +356,9 @@ async def test_grpc_oversized_mishandled(
     scanner: WsGrpcScanner, grpc_service: Service, mocker: MagicMock
 ) -> None:
     """_check_grpc_oversized returns MEDIUM finding when server crashes on large payload."""
-    mocker.patch("localscan.modules.ws_grpc.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.ws_grpc.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.ws_grpc.run_tool",
+        "dolphin_pen.modules.ws_grpc.run_tool",
         AsyncMock(
             side_effect=[
                 (0, "hello.HelloService", ""),  # list services
@@ -379,7 +379,7 @@ async def test_grpc_oversized_no_grpcurl(
     scanner: WsGrpcScanner, grpc_service: Service, mocker: MagicMock
 ) -> None:
     """_check_grpc_oversized skips gracefully when grpcurl is not installed."""
-    mocker.patch("localscan.modules.ws_grpc.tool_available", return_value=False)
+    mocker.patch("dolphin_pen.modules.ws_grpc.tool_available", return_value=False)
 
     findings = await scanner._check_grpc_oversized(grpc_service)
 
@@ -404,7 +404,7 @@ async def test_scan_ws_service(
         AsyncMock(return_value=[]),
     )
     high_finding = [
-        __import__("localscan.modules.base", fromlist=["RawFinding"]).RawFinding(
+        __import__("dolphin_pen.modules.base", fromlist=["RawFinding"]).RawFinding(
             module="ws_grpc",
             title="WebSocket Origin not validated",
             severity=Severity.HIGH,
@@ -479,7 +479,7 @@ async def test_scan_check_exception_is_logged_not_raised(
 
 def test_all_export() -> None:
     """WsGrpcScanner must be listed in __all__."""
-    from localscan.modules import ws_grpc
+    from dolphin_pen.modules import ws_grpc
 
     assert "WsGrpcScanner" in ws_grpc.__all__
 

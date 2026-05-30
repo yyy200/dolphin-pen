@@ -1,4 +1,4 @@
-"""Unit tests for localscan/modules/base.py and localscan/exploits/base.py."""
+"""Unit tests for dolphin_pen/modules/base.py and dolphin_pen/exploits/base.py."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
-from localscan.exploits.base import Exploit, ExploitResult, RiskClass
-from localscan.modules.base import Protocol, RawFinding, Scanner, Service, Severity, Target
+from dolphin_pen.exploits.base import Exploit, ExploitResult, RiskClass
+from dolphin_pen.modules.base import Protocol, RawFinding, Scanner, Service, Severity, Target
 
 
 # ---------------------------------------------------------------------------

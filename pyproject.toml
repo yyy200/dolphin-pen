@@ -1,5 +1,5 @@
 [project]
-name = "localscan"
+name = "dolphin-pen"
 version = "0.1.0"
 requires-python = ">=3.11"
 
@@ -31,7 +31,7 @@ dev = [
 ]
 
 [project.scripts]
-localscan = "localscan.cli.main:app"
+dolphin-pen = "dolphin_pen.cli.main:app"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -39,7 +39,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["localscan*"]
+include = ["dolphin_pen*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

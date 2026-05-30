@@ -2,7 +2,7 @@
 
 Usage example::
 
-    from localscan.store.db import get_engine, get_session, init_db
+    from dolphin_pen.store.db import get_engine, get_session, init_db
 
     engine = get_engine()
     init_db(engine)
@@ -23,7 +23,7 @@ import structlog
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
-from localscan.store.models import Base
+from dolphin_pen.store.models import Base
 
 __all__ = [
     "get_engine",
@@ -33,17 +33,17 @@ __all__ = [
 
 log = structlog.get_logger(__name__)
 
-_DEFAULT_DB_PATH = Path.home() / ".localscan" / "db.sqlite"
+_DEFAULT_DB_PATH = Path.home() / ".dolphin_pen" / "db.sqlite"
 
 
 def get_engine(db_path: Path | None = None) -> Engine:
-    """Create and return a SQLAlchemy engine for the localscan SQLite database.
+    """Create and return a SQLAlchemy engine for the dolphin_pen SQLite database.
 
     Resolution order for the database path:
 
     1. The ``db_path`` argument (if provided).
-    2. The ``LOCALSCAN_DB`` environment variable (if set).
-    3. ``~/.localscan/db.sqlite`` (default).
+    2. The ``DOLPHIN_PEN_DB`` environment variable (if set).
+    3. ``~/.dolphin-pen/db.sqlite`` (default).
 
     Parent directories are created automatically if they do not exist.
 
@@ -55,7 +55,7 @@ def get_engine(db_path: Path | None = None) -> Engine:
         A configured :class:`sqlalchemy.Engine` instance.
     """
     if db_path is None:
-        env_val = os.environ.get("LOCALSCAN_DB")
+        env_val = os.environ.get("DOLPHIN_PEN_DB")
         db_path = Path(env_val) if env_val else _DEFAULT_DB_PATH
 
     db_path = db_path.expanduser().resolve()

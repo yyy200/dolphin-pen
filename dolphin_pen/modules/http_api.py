@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import structlog
 
-from localscan.modules.base import (
+from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
     Scanner,

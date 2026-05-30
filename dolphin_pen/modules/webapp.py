@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import structlog
 
-from localscan.modules.base import (
+from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
     Scanner,
@@ -31,9 +31,9 @@ _ZAP_POLL_INTERVAL = 2
 def _zap_base_url() -> str:
     """Return the ZAP API base URL from the environment.
 
-    Reads ``LOCALSCAN_ZAP`` env var, defaulting to ``http://localhost:8080``.
+    Reads ``DOLPHIN_PEN_ZAP`` env var, defaulting to ``http://localhost:8080``.
     """
-    return os.environ.get("LOCALSCAN_ZAP", "http://localhost:8080")
+    return os.environ.get("DOLPHIN_PEN_ZAP", "http://localhost:8080")
 
 
 def _target_url(service: Service) -> str:
@@ -56,7 +56,7 @@ def _make_info_finding(title: str, description: str = "") -> RawFinding:
         description: Optional longer description.
 
     Returns:
-        A :class:`~localscan.modules.base.RawFinding` at INFO severity.
+        A :class:`~dolphin_pen.modules.base.RawFinding` at INFO severity.
     """
     return RawFinding(
         module="webapp",
@@ -82,7 +82,7 @@ async def _check_clickjacking(client: httpx.AsyncClient, url: str) -> list[RawFi
         url: Base URL of the target (e.g. ``http://127.0.0.1:5000``).
 
     Returns:
-        A list containing one MEDIUM :class:`~localscan.modules.base.RawFinding`
+        A list containing one MEDIUM :class:`~dolphin_pen.modules.base.RawFinding`
         if the protection is absent, otherwise an empty list.
     """
     try:
@@ -136,7 +136,7 @@ async def _check_mime_sniffing(client: httpx.AsyncClient, url: str) -> list[RawF
         url: Base URL of the target.
 
     Returns:
-        A list with one LOW :class:`~localscan.modules.base.RawFinding` if
+        A list with one LOW :class:`~dolphin_pen.modules.base.RawFinding` if
         the header is absent, otherwise an empty list.
     """
     try:
@@ -183,7 +183,7 @@ async def _check_referrer_policy(client: httpx.AsyncClient, url: str) -> list[Ra
         url: Base URL of the target.
 
     Returns:
-        A list with one LOW :class:`~localscan.modules.base.RawFinding` if
+        A list with one LOW :class:`~dolphin_pen.modules.base.RawFinding` if
         the header is absent, otherwise an empty list.
     """
     try:
@@ -231,13 +231,13 @@ _ZAP_SEVERITY_MAP: dict[str, tuple[Severity, float]] = {
 
 
 def _map_zap_alert(alert: dict[str, Any]) -> RawFinding:
-    """Convert a single ZAP alert dict into a :class:`~localscan.modules.base.RawFinding`.
+    """Convert a single ZAP alert dict into a :class:`~dolphin_pen.modules.base.RawFinding`.
 
     Args:
         alert: The ZAP alert dictionary as returned by ``zap.core.alerts()``.
 
     Returns:
-        A :class:`~localscan.modules.base.RawFinding` with mapped severity.
+        A :class:`~dolphin_pen.modules.base.RawFinding` with mapped severity.
     """
     risk = alert.get("risk", "Informational")
     severity, cvss = _ZAP_SEVERITY_MAP.get(risk, (Severity.INFO, 0.0))
@@ -305,7 +305,7 @@ async def _run_zap_scan(target_url: str) -> list[RawFinding]:
         target_url: The HTTP URL to spider/scan (e.g. ``http://127.0.0.1:5000``).
 
     Returns:
-        A list of :class:`~localscan.modules.base.RawFinding` objects; may
+        A list of :class:`~dolphin_pen.modules.base.RawFinding` objects; may
         contain only one INFO finding if ZAP is unavailable.
     """
     zap_base = _zap_base_url()
@@ -318,11 +318,11 @@ async def _run_zap_scan(target_url: str) -> list[RawFinding]:
         log.info("webapp.zap.not_running", zap_base=zap_base, error=str(exc))
         return [
             _make_info_finding(
-                "ZAP not running — active scan skipped. Set LOCALSCAN_ZAP env var.",
+                "ZAP not running — active scan skipped. Set DOLPHIN_PEN_ZAP env var.",
                 (
                     f"ZAP API was not reachable at {zap_base}.  "
                     "Start OWASP ZAP and ensure it is listening, or set "
-                    "the LOCALSCAN_ZAP environment variable to the correct base URL."
+                    "the DOLPHIN_PEN_ZAP environment variable to the correct base URL."
                 ),
             )
         ]
@@ -334,7 +334,7 @@ async def _run_zap_scan(target_url: str) -> list[RawFinding]:
         log.warning("webapp.zap.import_error")
         return [
             _make_info_finding(
-                "ZAP not running — active scan skipped. Set LOCALSCAN_ZAP env var.",
+                "ZAP not running — active scan skipped. Set DOLPHIN_PEN_ZAP env var.",
                 "python-owasp-zap-v2.4 is not installed.  "
                 "Install it with `pip install python-owasp-zap-v2.4`.",
             )
@@ -418,7 +418,7 @@ class WebAppScanner(Scanner):
             target: The host and port to probe (must be localhost per ScopeGuard).
 
         Returns:
-            A list with one :class:`~localscan.modules.base.Service` if an
+            A list with one :class:`~dolphin_pen.modules.base.Service` if an
             HTTP response was received, otherwise an empty list.
         """
         url = f"http://{target.host}:{target.port}/"
@@ -449,7 +449,7 @@ class WebAppScanner(Scanner):
                 :py:meth:`discover`).
 
         Returns:
-            A (possibly empty) list of :class:`~localscan.modules.base.RawFinding`
+            A (possibly empty) list of :class:`~dolphin_pen.modules.base.RawFinding`
             objects.
         """
         url = _target_url(service)

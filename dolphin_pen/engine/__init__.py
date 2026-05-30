@@ -1,6 +1,6 @@
-"""localscan engine: ScopeGuard, RateLimiter, ScanConfig, ScanOrchestrator."""
+"""dolphin_pen engine: ScopeGuard, RateLimiter, ScanConfig, ScanOrchestrator."""
 
-from localscan.engine.orchestrator import (
+from dolphin_pen.engine.orchestrator import (
     ExploitMode,
     RateLimiter,
     ScanConfig,

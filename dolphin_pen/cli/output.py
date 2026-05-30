@@ -1,4 +1,4 @@
-"""Rich terminal output helpers for the localscan CLI.
+"""Rich terminal output helpers for the dolphin_pen CLI.
 
 All terminal output from the CLI must go through this module.
 Never use ``print()`` anywhere in the CLI layer — use :data:`console`
@@ -57,8 +57,8 @@ def findings_table(findings: list[Any]) -> Table:
     descending so the most critical findings appear first.
 
     Args:
-        findings: A list of objects (e.g. :class:`~localscan.modules.base.RawFinding`
-            or :class:`~localscan.store.models.FindingORM`) that carry the
+        findings: A list of objects (e.g. :class:`~dolphin_pen.modules.base.RawFinding`
+            or :class:`~dolphin_pen.store.models.FindingORM`) that carry the
             four required attributes.
 
     Returns:
@@ -90,7 +90,7 @@ def sessions_table(sessions: list[Any]) -> Table:
 
     Args:
         sessions: A list of objects (e.g.
-            :class:`~localscan.store.models.ScanSessionORM`) with the required
+            :class:`~dolphin_pen.store.models.ScanSessionORM`) with the required
             attributes.
 
     Returns:
@@ -133,11 +133,11 @@ def sessions_table(sessions: list[Any]) -> Table:
 
 
 def print_banner(target: str, version: str = "0.1") -> None:
-    """Print the localscan header banner to the terminal.
+    """Print the dolphin_pen header banner to the terminal.
 
     Args:
         target: The ``host:port`` string currently being scanned.
-        version: The localscan version string (default ``"0.1"``).
+        version: The dolphin_pen version string (default ``"0.1"``).
     """
     try:
         width = os.get_terminal_size().columns
@@ -148,7 +148,7 @@ def print_banner(target: str, version: str = "0.1") -> None:
 
     console.print(
         Panel.fit(
-            f"[bold cyan]localscan[/] [dim]v{version}[/]  "
+            f"[bold cyan]dolphin_pen[/] [dim]v{version}[/]  "
             f"[bold]target:[/] [green]{target}[/]",
             border_style="cyan",
         )

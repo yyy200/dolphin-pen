@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 __all__ = [
-    "LocalScanError",
+    "DolphinPenError",
     "OutOfScopeError",
     "ToolNotInstalledError",
     "ScanTimeoutError",
@@ -11,23 +11,23 @@ __all__ = [
 ]
 
 
-class LocalScanError(Exception):
-    """Base exception for all localscan errors."""
+class DolphinPenError(Exception):
+    """Base exception for all dolphin_pen errors."""
 
 
-class OutOfScopeError(LocalScanError):
+class OutOfScopeError(DolphinPenError):
     """Raised when a target is outside the allowed localhost scope."""
 
 
-class ToolNotInstalledError(LocalScanError):
+class ToolNotInstalledError(DolphinPenError):
     """Raised when a required external tool is not installed."""
 
 
-class ScanTimeoutError(LocalScanError):
+class ScanTimeoutError(DolphinPenError):
     """Raised when a scan operation exceeds its time limit."""
 
 
-class ModuleError(LocalScanError):
+class ModuleError(DolphinPenError):
     """Wraps an unexpected error from a scanner or exploit module."""
 
     def __init__(self, module: str, cause: Exception) -> None:

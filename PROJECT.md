@@ -1,8 +1,8 @@
-# PROJECT.md — localscan product spec
+# PROJECT.md — dolphin_pen product spec
 
 ## Purpose
 
-`localscan` is a developer-facing CLI pen-testing tool. It targets
+`dolphin-pen` is a developer-facing CLI pen-testing tool. It targets
 services on localhost, auto-exploits where safe, and produces a
 structured report of findings. It is not a production network scanner —
 it is a "scan before you ship" tool for developers.
@@ -13,28 +13,28 @@ it is a "scan before you ship" tool for developers.
 
 ```bash
 # Scan all detectable services on a host:port
-localscan scan --target localhost:3000
+dolphin-pen scan --target localhost:3000
 
 # Scan only specific modules
-localscan scan --target localhost:3000 --modules http,graphql
+dolphin-pen scan --target localhost:3000 --modules http,graphql
 
 # Control exploit behaviour
-localscan scan --target localhost:3000 --exploit auto     # default
-localscan scan --target localhost:3000 --exploit manual   # prompt per finding
-localscan scan --target localhost:3000 --exploit none     # detect only
+dolphin-pen scan --target localhost:3000 --exploit auto     # default
+dolphin-pen scan --target localhost:3000 --exploit manual   # prompt per finding
+dolphin-pen scan --target localhost:3000 --exploit none     # detect only
 
 # Set request rate
-localscan scan --target localhost:3000 --rate-limit 5
+dolphin-pen scan --target localhost:3000 --rate-limit 5
 
 # Output formats
-localscan scan --target localhost:3000 --out json
-localscan scan --target localhost:3000 --out md > report.md
-localscan scan --target localhost:3000 --out html > report.html
+dolphin-pen scan --target localhost:3000 --out json
+dolphin-pen scan --target localhost:3000 --out md > report.md
+dolphin-pen scan --target localhost:3000 --out html > report.html
 
 # Reporting on past sessions
-localscan list                          # all sessions
-localscan report --session <uuid>       # re-render a past session
-localscan report --session <uuid> --out html > report.html
+dolphin-pen list                          # all sessions
+dolphin-pen report --session <uuid>       # re-render a past session
+dolphin-pen report --session <uuid> --out html > report.html
 ```
 
 ---
@@ -42,7 +42,7 @@ localscan report --session <uuid> --out html > report.html
 ## Scan output (terminal)
 
 ```
-localscan v0.1  target: localhost:3000
+dolphin-pen v0.1  target: localhost:3000
 ────────────────────────────────────────
 [■■■■■■■■░░] port scan       done — 3 services
 [■■■■■■░░░░] http/rest       scanning...
@@ -58,7 +58,7 @@ MEDIUM    [EXPLOITED]  Missing rate limiting on /auth/login
 LOW       [INFO]       X-Frame-Options header absent
 
 5 findings · 3 exploited · 1 flagged for manual review
-Report written to: ~/.localscan/sessions/<uuid>/report.md
+Report written to: ~/.dolphin-pen/sessions/<uuid>/report.md
 ```
 
 ---
@@ -92,7 +92,7 @@ Report written to: ~/.localscan/sessions/<uuid>/report.md
 ## Directory structure
 
 ```
-localscan/
+dolphin_pen/
 ├── __init__.py
 ├── cli/
 │   ├── __init__.py
@@ -194,7 +194,7 @@ exploit_attempts
 
 ---
 
-## Threat model / what localscan is NOT
+## Threat model / what dolphin_pen is NOT
 
 - Not a production network scanner (no CIDR ranges, no external targets)
 - Not a compliance tool (no PCI/SOC reporting)

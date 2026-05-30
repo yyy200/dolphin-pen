@@ -1,4 +1,4 @@
-"""Unit tests for localscan/modules/webapp.py."""
+"""Unit tests for dolphin_pen/modules/webapp.py."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from localscan.modules.base import Protocol, RawFinding, Service, Severity, Target
-from localscan.modules.webapp import WebAppScanner
+from dolphin_pen.modules.base import Protocol, RawFinding, Service, Severity, Target
+from dolphin_pen.modules.webapp import WebAppScanner
 
 
 # ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ async def test_discover_http_ok(mocker: Any) -> None:
     mock_client.__aexit__ = AsyncMock(return_value=False)
     mock_client.get = mock_get
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", return_value=mock_client)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", return_value=mock_client)
 
     scanner = WebAppScanner()
     target = Target(host="127.0.0.1", port=5000)
@@ -72,7 +72,7 @@ async def test_discover_connection_refused(mocker: Any) -> None:
     mock_client.__aexit__ = AsyncMock(return_value=False)
     mock_client.get = mock_get
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", return_value=mock_client)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", return_value=mock_client)
 
     scanner = WebAppScanner()
     target = Target(host="127.0.0.1", port=5000)
@@ -96,19 +96,19 @@ async def test_clickjacking_detected(mocker: Any, web_service: Service) -> None:
     mock_client.__aexit__ = AsyncMock(return_value=False)
     mock_client.get = mock_get
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", return_value=mock_client)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", return_value=mock_client)
 
     # ZAP is not running — returns INFO finding only
     zap_check = AsyncMock(
         side_effect=httpx.ConnectError("no zap")
     )
     mocker.patch(
-        "localscan.modules.webapp._run_zap_scan",
+        "dolphin_pen.modules.webapp._run_zap_scan",
         new=AsyncMock(
             return_value=[
                 RawFinding(
                     module="webapp",
-                    title="ZAP not running — active scan skipped. Set LOCALSCAN_ZAP env var.",
+                    title="ZAP not running — active scan skipped. Set DOLPHIN_PEN_ZAP env var.",
                     severity=Severity.INFO,
                     cvss=0.0,
                 )
@@ -138,9 +138,9 @@ async def test_clickjacking_not_detected_with_header(mocker: Any, web_service: S
     mock_client.__aexit__ = AsyncMock(return_value=False)
     mock_client.get = mock_get
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", return_value=mock_client)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", return_value=mock_client)
     mocker.patch(
-        "localscan.modules.webapp._run_zap_scan",
+        "dolphin_pen.modules.webapp._run_zap_scan",
         new=AsyncMock(return_value=[]),
     )
 
@@ -166,9 +166,9 @@ async def test_mime_sniffing_detected(mocker: Any, web_service: Service) -> None
     mock_client.__aexit__ = AsyncMock(return_value=False)
     mock_client.get = mock_get
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", return_value=mock_client)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", return_value=mock_client)
     mocker.patch(
-        "localscan.modules.webapp._run_zap_scan",
+        "dolphin_pen.modules.webapp._run_zap_scan",
         new=AsyncMock(return_value=[]),
     )
 
@@ -196,9 +196,9 @@ async def test_referrer_policy_missing(mocker: Any, web_service: Service) -> Non
     mock_client.__aexit__ = AsyncMock(return_value=False)
     mock_client.get = mock_get
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", return_value=mock_client)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", return_value=mock_client)
     mocker.patch(
-        "localscan.modules.webapp._run_zap_scan",
+        "dolphin_pen.modules.webapp._run_zap_scan",
         new=AsyncMock(return_value=[]),
     )
 
@@ -251,7 +251,7 @@ async def test_zap_not_running(mocker: Any, web_service: Service) -> None:
         call_count["n"] += 1
         return clients[min(idx, len(clients) - 1)]
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", side_effect=client_factory)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", side_effect=client_factory)
 
     scanner = WebAppScanner()
     findings = await scanner.scan(web_service)
@@ -296,7 +296,7 @@ async def test_zap_alerts_mapped_to_findings(mocker: Any, web_service: Service) 
         call_count["n"] += 1
         return clients[min(idx, len(clients) - 1)]
 
-    mocker.patch("localscan.modules.webapp.httpx.AsyncClient", side_effect=client_factory)
+    mocker.patch("dolphin_pen.modules.webapp.httpx.AsyncClient", side_effect=client_factory)
 
     # Mock ZAP library
     fake_zap = MagicMock()

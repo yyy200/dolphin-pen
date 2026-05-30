@@ -1,4 +1,4 @@
-"""Unit tests for localscan.store.models and localscan.store.db.
+"""Unit tests for dolphin_pen.store.models and dolphin_pen.store.db.
 
 All tests use an in-memory SQLite database — no filesystem or network
 access is required.
@@ -14,8 +14,8 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from localscan.store.db import get_engine, get_session, init_db
-from localscan.store.models import ExploitAttemptORM, FindingORM, ScanSessionORM
+from dolphin_pen.store.db import get_engine, get_session, init_db
+from dolphin_pen.store.models import ExploitAttemptORM, FindingORM, ScanSessionORM
 
 
 # ---------------------------------------------------------------------------
@@ -237,7 +237,7 @@ def test_exploit_attempt(
     attempt = ExploitAttemptORM(
         id=attempt_id,
         finding_id=sample_finding_id,
-        exploit_class="localscan.exploits.sqli.SQLiExploit",
+        exploit_class="dolphin_pen.exploits.sqli.SQLiExploit",
         outcome="success",
         output="Extracted 3 rows from users table.",
         timestamp=_utcnow(),
@@ -249,7 +249,7 @@ def test_exploit_attempt(
     fetched_attempt = session.get(ExploitAttemptORM, attempt_id)
     assert fetched_attempt is not None
     assert fetched_attempt.outcome == "success"
-    assert fetched_attempt.exploit_class == "localscan.exploits.sqli.SQLiExploit"
+    assert fetched_attempt.exploit_class == "dolphin_pen.exploits.sqli.SQLiExploit"
     assert "3 rows" in fetched_attempt.output
 
     # Follow the FK: finding_id points to a real finding.
@@ -317,9 +317,9 @@ def test_exploit_attempt_outcomes(
 
 
 def test_db_path_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    """get_engine uses the LOCALSCAN_DB env var when set."""
+    """get_engine uses the DOLPHIN_PEN_DB env var when set."""
     db_file = tmp_path / "custom" / "scan.sqlite"
-    monkeypatch.setenv("LOCALSCAN_DB", str(db_file))
+    monkeypatch.setenv("DOLPHIN_PEN_DB", str(db_file))
 
     engine = get_engine()
     try:

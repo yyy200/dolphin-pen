@@ -1,4 +1,4 @@
-"""Base dataclasses and Scanner ABC for all localscan modules."""
+"""Base dataclasses and Scanner ABC for all dolphin_pen modules."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__ = [
 
 
 class Protocol(StrEnum):
-    """Network protocol understood by localscan modules."""
+    """Network protocol understood by dolphin_pen modules."""
 
     HTTP = "http"
     HTTPS = "https"
@@ -62,7 +62,7 @@ class Service(BaseModel):
     """A discovered service on a target host.
 
     Produced by :py:meth:`Scanner.discover` and consumed by
-    :py:meth:`Scanner.scan` as well as all :py:class:`~localscan.exploits.base.Exploit`
+    :py:meth:`Scanner.scan` as well as all :py:class:`~dolphin_pen.exploits.base.Exploit`
     implementations.
     """
 
@@ -92,7 +92,7 @@ class RawFinding(BaseModel):
 
 
 class Scanner(ABC):
-    """Abstract base class for all localscan scanner modules.
+    """Abstract base class for all dolphin_pen scanner modules.
 
     Subclasses must declare :py:attr:`name` and :py:attr:`description` as
     class-level strings and implement both abstract methods.
@@ -126,7 +126,7 @@ class Scanner(ABC):
         Implementations run the full module logic: fingerprinting,
         misconfiguration checks, and passive vulnerability detection.
         They must **not** perform any writes or send real credentials —
-        those belong in :class:`~localscan.exploits.base.Exploit`.
+        those belong in :class:`~dolphin_pen.exploits.base.Exploit`.
 
         Args:
             service: The service to scan (typically produced by

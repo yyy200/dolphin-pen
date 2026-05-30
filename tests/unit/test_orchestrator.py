@@ -1,4 +1,4 @@
-"""Unit tests for localscan.engine.orchestrator."""
+"""Unit tests for dolphin_pen.engine.orchestrator."""
 
 from __future__ import annotations
 
@@ -6,15 +6,15 @@ import asyncio
 
 import pytest
 
-from localscan.engine.orchestrator import (
+from dolphin_pen.engine.orchestrator import (
     ExploitMode,
     RateLimiter,
     ScanConfig,
     ScanOrchestrator,
     ScopeGuard,
 )
-from localscan.exceptions import OutOfScopeError
-from localscan.modules.base import Protocol, RawFinding, Service, Severity, Target
+from dolphin_pen.exceptions import OutOfScopeError
+from dolphin_pen.modules.base import Protocol, RawFinding, Service, Severity, Target
 
 
 # ---------------------------------------------------------------------------
@@ -169,55 +169,55 @@ async def test_orchestrator_run_no_network(mocker: object, tmp_path: object) -> 
 
     # Mock PortScanner.discover → one HTTP service
     mocker.patch(
-        "localscan.engine.orchestrator.PortScanner.discover",
+        "dolphin_pen.engine.orchestrator.PortScanner.discover",
         return_value=[http_service],
     )
     # Mock PortScanner.scan → empty (no port-level findings)
     mocker.patch(
-        "localscan.engine.orchestrator.PortScanner.scan",
+        "dolphin_pen.engine.orchestrator.PortScanner.scan",
         return_value=[],
     )
     # Mock HttpApiScanner.scan → one finding
     mocker.patch(
-        "localscan.modules.http_api.HttpApiScanner.scan",
+        "dolphin_pen.modules.http_api.HttpApiScanner.scan",
         return_value=[fake_finding],
     )
     # Mock all other scanners → empty results
     mocker.patch(
-        "localscan.modules.graphql.GraphQLScanner.scan",
+        "dolphin_pen.modules.graphql.GraphQLScanner.scan",
         return_value=[],
     )
     mocker.patch(
-        "localscan.modules.ws_grpc.WsGrpcScanner.scan",
+        "dolphin_pen.modules.ws_grpc.WsGrpcScanner.scan",
         return_value=[],
     )
     mocker.patch(
-        "localscan.modules.webapp.WebAppScanner.scan",
+        "dolphin_pen.modules.webapp.WebAppScanner.scan",
         return_value=[],
     )
     # Mock all exploit check() → False so we skip execution
     mocker.patch(
-        "localscan.exploits.sqli.SqliExploit.check",
+        "dolphin_pen.exploits.sqli.SqliExploit.check",
         return_value=False,
     )
     mocker.patch(
-        "localscan.exploits.idor.IdorExploit.check",
+        "dolphin_pen.exploits.idor.IdorExploit.check",
         return_value=False,
     )
     mocker.patch(
-        "localscan.exploits.ssrf.SsrfExploit.check",
+        "dolphin_pen.exploits.ssrf.SsrfExploit.check",
         return_value=False,
     )
     mocker.patch(
-        "localscan.exploits.auth_bypass.JwtNoneExploit.check",
+        "dolphin_pen.exploits.auth_bypass.JwtNoneExploit.check",
         return_value=False,
     )
     mocker.patch(
-        "localscan.exploits.auth_bypass.JwtBruteExploit.check",
+        "dolphin_pen.exploits.auth_bypass.JwtBruteExploit.check",
         return_value=False,
     )
     mocker.patch(
-        "localscan.exploits.auth_bypass.DefaultCredsExploit.check",
+        "dolphin_pen.exploits.auth_bypass.DefaultCredsExploit.check",
         return_value=False,
     )
 
@@ -235,8 +235,8 @@ async def test_orchestrator_run_no_network(mocker: object, tmp_path: object) -> 
     # At least one finding should be in the DB
     from sqlalchemy import select
 
-    from localscan.store.db import get_session
-    from localscan.store.models import FindingORM
+    from dolphin_pen.store.db import get_session
+    from dolphin_pen.store.models import FindingORM
 
     with get_session(orch._engine) as db:
         findings = db.scalars(
@@ -264,11 +264,11 @@ async def test_orchestrator_creates_session_in_db(tmp_path: object) -> None:
 
     with (
         mock.patch(
-            "localscan.engine.orchestrator.PortScanner.discover",
+            "dolphin_pen.engine.orchestrator.PortScanner.discover",
             return_value=[],
         ),
         mock.patch(
-            "localscan.engine.orchestrator.PortScanner.scan",
+            "dolphin_pen.engine.orchestrator.PortScanner.scan",
             return_value=[],
         ),
     ):
@@ -280,8 +280,8 @@ async def test_orchestrator_creates_session_in_db(tmp_path: object) -> None:
     # Verify it's in the DB
     from sqlalchemy import select
 
-    from localscan.store.db import get_session
-    from localscan.store.models import ScanSessionORM
+    from dolphin_pen.store.db import get_session
+    from dolphin_pen.store.models import ScanSessionORM
 
     with get_session(orch._engine) as db:
         row = db.scalar(

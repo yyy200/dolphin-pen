@@ -1,6 +1,6 @@
-# localscan
+# dolphin-pen
 
-![localscan logo](logo.png)
+![dolphin-pen logo](logo.png)
 
 A developer-facing CLI pen-testing tool. Scans services running on localhost,
 auto-exploits where safe, and produces a structured report of findings.
@@ -26,24 +26,24 @@ INFO finding if not on `$PATH`: `nmap`, `sqlmap`, `grpcurl`, `nuclei`, ZAP.
 
 ```bash
 # Scan all detectable services
-localscan scan --target localhost:3000
+dolphin-pen scan --target localhost:3000
 
 # Only run specific modules
-localscan scan --target localhost:3000 --modules http,graphql
+dolphin-pen scan --target localhost:3000 --modules http,graphql
 
 # Control exploit behaviour
-localscan scan --target localhost:3000 --exploit auto     # default — safe exploits only
-localscan scan --target localhost:3000 --exploit manual   # prompt before each exploit
-localscan scan --target localhost:3000 --exploit none     # detect only, no exploitation
+dolphin-pen scan --target localhost:3000 --exploit auto     # default — safe exploits only
+dolphin-pen scan --target localhost:3000 --exploit manual   # prompt before each exploit
+dolphin-pen scan --target localhost:3000 --exploit none     # detect only, no exploitation
 
 # Choose output format
-localscan scan --target localhost:3000 --out json
-localscan scan --target localhost:3000 --out md   > report.md
-localscan scan --target localhost:3000 --out html > report.html
+dolphin-pen scan --target localhost:3000 --out json
+dolphin-pen scan --target localhost:3000 --out md   > report.md
+dolphin-pen scan --target localhost:3000 --out html > report.html
 
 # Re-render a past session
-localscan list
-localscan report --session <uuid> --out html > report.html
+dolphin-pen list
+dolphin-pen report --session <uuid> --out html > report.html
 ```
 
 ---
@@ -81,7 +81,7 @@ localscan report --session <uuid> --out html > report.html
 ```bash
 make install          # pip install -e .[dev]
 make test             # unit tests (no network)
-make test-integration # requires LOCALSCAN_RUN_INTEGRATION=1 + vuln_app
+make test-integration # requires DOLPHIN_PEN_RUN_INTEGRATION=1 + vuln_app
 make lint             # ruff + mypy --strict
 ```
 
@@ -89,17 +89,17 @@ make lint             # ruff + mypy --strict
 
 | Variable        | Default                   | Purpose                        |
 |-----------------|---------------------------|--------------------------------|
-| LOCALSCAN_DB    | `~/.localscan/db.sqlite`  | SQLite database path           |
-| LOCALSCAN_RATE  | `10`                      | Requests/sec rate limit        |
-| LOCALSCAN_ZAP   | `http://localhost:8080`   | OWASP ZAP API base URL         |
-| LOCALSCAN_DEBUG | `0`                       | Set `1` for structlog DEBUG    |
+| DOLPHIN_PEN_DB    | `~/.dolphin-pen/db.sqlite`  | SQLite database path           |
+| DOLPHIN_PEN_RATE  | `10`                      | Requests/sec rate limit        |
+| DOLPHIN_PEN_ZAP   | `http://localhost:8080`   | OWASP ZAP API base URL         |
+| DOLPHIN_PEN_DEBUG | `0`                       | Set `1` for structlog DEBUG    |
 
 ---
 
 ## Architecture
 
 ```
-localscan/
+dolphin_pen/
 ├── cli/        Typer app + Rich output helpers
 ├── engine/     ScanOrchestrator, ScopeGuard, RateLimiter
 ├── modules/    Scanner subclasses (one file per protocol)

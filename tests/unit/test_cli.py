@@ -1,4 +1,4 @@
-"""Unit tests for the localscan CLI (localscan/cli/main.py).
+"""Unit tests for the dolphin_pen CLI (dolphin_pen/cli/main.py).
 
 All tests use Typer's :class:`~typer.testing.CliRunner` and mock the
 orchestrator / renderer so no real network activity is performed.
@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from typer.testing import CliRunner
 
-from localscan.cli.main import app
+from dolphin_pen.cli.main import app
 
 __all__: list[str] = []
 
@@ -36,14 +36,14 @@ def _scan_patches() -> tuple[object, object, object]:
     mock_orch_instance._engine = MagicMock()
 
     orch_cls_patch = patch(
-        "localscan.cli.main.ScanOrchestrator",
+        "dolphin_pen.cli.main.ScanOrchestrator",
         return_value=mock_orch_instance,
     )
     session_patch = patch(
-        "localscan.cli.main.get_session",
+        "dolphin_pen.cli.main.get_session",
     )
     render_patch = patch(
-        "localscan.cli.main.render",
+        "dolphin_pen.cli.main.render",
         return_value="# mock report\n",
     )
     return orch_cls_patch, session_patch, render_patch
@@ -55,7 +55,7 @@ def _scan_patches() -> tuple[object, object, object]:
 
 
 def test_scan_requires_target() -> None:
-    """``localscan scan`` with no --target must fail (non-zero exit)."""
+    """``dolphin_pen scan`` with no --target must fail (non-zero exit)."""
     result = runner.invoke(app, ["scan"])
     assert result.exit_code != 0
 
@@ -170,21 +170,21 @@ def test_scan_out_html() -> None:
 
 
 def test_report_requires_session() -> None:
-    """``localscan report`` with no --session must fail (non-zero exit)."""
+    """``dolphin_pen report`` with no --session must fail (non-zero exit)."""
     result = runner.invoke(app, ["report"])
     assert result.exit_code != 0
 
 
 def test_report_with_session() -> None:
-    """``localscan report --session <uuid>`` must exit 0."""
+    """``dolphin_pen report --session <uuid>`` must exit 0."""
     mock_session = _make_mock_session()
     with (
-        patch("localscan.cli.main.get_engine"),
+        patch("dolphin_pen.cli.main.get_engine"),
         patch(
-            "localscan.cli.main.load_session_findings",
+            "dolphin_pen.cli.main.load_session_findings",
             return_value=(mock_session, []),
         ),
-        patch("localscan.cli.main.render", return_value="# report\n"),
+        patch("dolphin_pen.cli.main.render", return_value="# report\n"),
     ):
         result = runner.invoke(
             app, ["report", "--session", "00000000-0000-0000-0000-000000000001"]
@@ -207,10 +207,10 @@ def test_report_invalid_out_format() -> None:
 
 
 def test_list_sessions_empty() -> None:
-    """``localscan list`` with no sessions in DB must print 'No sessions'."""
+    """``dolphin_pen list`` with no sessions in DB must print 'No sessions'."""
     with (
-        patch("localscan.cli.main.get_engine"),
-        patch("localscan.cli.main.get_session") as mock_ctx,
+        patch("dolphin_pen.cli.main.get_engine"),
+        patch("dolphin_pen.cli.main.get_session") as mock_ctx,
     ):
         mock_ctx.return_value.__enter__.return_value.scalars.return_value = []
         result = runner.invoke(app, ["list"])
@@ -219,10 +219,10 @@ def test_list_sessions_empty() -> None:
 
 
 def test_list_sessions() -> None:
-    """``localscan list`` must exit 0."""
+    """``dolphin_pen list`` must exit 0."""
     with (
-        patch("localscan.cli.main.get_engine"),
-        patch("localscan.cli.main.get_session") as mock_ctx,
+        patch("dolphin_pen.cli.main.get_engine"),
+        patch("dolphin_pen.cli.main.get_session") as mock_ctx,
     ):
         mock_ctx.return_value.__enter__.return_value.scalars.return_value = []
         result = runner.invoke(app, ["list"])
@@ -235,29 +235,29 @@ def test_list_sessions() -> None:
 
 
 def test_config_show() -> None:
-    """``localscan config`` with no --set must exit 0 and show defaults."""
+    """``dolphin_pen config`` with no --set must exit 0 and show defaults."""
     result = runner.invoke(app, ["config"])
     assert result.exit_code == 0
-    assert "LOCALSCAN_RATE" in result.output
+    assert "DOLPHIN_PEN_RATE" in result.output
 
 
 def test_config_show_all_keys() -> None:
     """Config show must include all four documented env-var keys."""
     result = runner.invoke(app, ["config"])
     assert result.exit_code == 0
-    for key in ("LOCALSCAN_DB", "LOCALSCAN_RATE", "LOCALSCAN_ZAP", "LOCALSCAN_DEBUG"):
+    for key in ("DOLPHIN_PEN_DB", "DOLPHIN_PEN_RATE", "DOLPHIN_PEN_ZAP", "DOLPHIN_PEN_DEBUG"):
         assert key in result.output
 
 
 def test_config_set() -> None:
-    """``localscan config --set KEY=VALUE`` must exit 0 and echo the pair."""
-    result = runner.invoke(app, ["config", "--set", "LOCALSCAN_RATE=5"])
+    """``dolphin_pen config --set KEY=VALUE`` must exit 0 and echo the pair."""
+    result = runner.invoke(app, ["config", "--set", "DOLPHIN_PEN_RATE=5"])
     assert result.exit_code == 0
-    assert "LOCALSCAN_RATE=5" in result.output
+    assert "DOLPHIN_PEN_RATE=5" in result.output
 
 
 def test_config_set_arbitrary_key() -> None:
     """``--set`` accepts any KEY=VALUE pair and echoes it."""
-    result = runner.invoke(app, ["config", "--set", "LOCALSCAN_DEBUG=1"])
+    result = runner.invoke(app, ["config", "--set", "DOLPHIN_PEN_DEBUG=1"])
     assert result.exit_code == 0
-    assert "LOCALSCAN_DEBUG=1" in result.output
+    assert "DOLPHIN_PEN_DEBUG=1" in result.output

@@ -1,6 +1,6 @@
 """End-to-end integration test: spin up vuln_app, run a real scan.
 
-Requires LOCALSCAN_RUN_INTEGRATION=1 to run (skipped in CI).
+Requires DOLPHIN_PEN_RUN_INTEGRATION=1 to run (skipped in CI).
 The vulnerable Flask app is started on 127.0.0.1:15000 to avoid port
 conflicts with anything already running on 5000.
 """
@@ -11,17 +11,17 @@ import os
 
 import pytest
 
-from localscan.engine.orchestrator import ExploitMode, ScanConfig, ScanOrchestrator
-from localscan.modules.base import Target
-from localscan.report.renderer import ReportFormat, render
-from localscan.store.db import get_session
-from localscan.store.models import FindingORM
+from dolphin_pen.engine.orchestrator import ExploitMode, ScanConfig, ScanOrchestrator
+from dolphin_pen.modules.base import Target
+from dolphin_pen.report.renderer import ReportFormat, render
+from dolphin_pen.store.db import get_session
+from dolphin_pen.store.models import FindingORM
 
-INTEGRATION = os.environ.get("LOCALSCAN_RUN_INTEGRATION", "0") == "1"
+INTEGRATION = os.environ.get("DOLPHIN_PEN_RUN_INTEGRATION", "0") == "1"
 
 pytestmark = pytest.mark.skipif(
     not INTEGRATION,
-    reason="Set LOCALSCAN_RUN_INTEGRATION=1 to run integration tests",
+    reason="Set DOLPHIN_PEN_RUN_INTEGRATION=1 to run integration tests",
 )
 
 _TEST_HOST = "127.0.0.1"
@@ -109,14 +109,14 @@ async def test_report_renders_without_error(vuln_server: None, tmp_path: pytest.
     assert "session" in parsed
     assert "findings" in parsed
 
-    assert "# localscan Report" in md_report
+    assert "# dolphin_pen Report" in md_report
     assert "<html" in html_report.lower()
 
 
 @pytest.mark.asyncio
 async def test_scope_guard_blocks_external(tmp_path: pytest.TempdirFactory) -> None:
     """ScopeGuard must block non-localhost targets even in integration mode."""
-    from localscan.exceptions import OutOfScopeError
+    from dolphin_pen.exceptions import OutOfScopeError
 
     db_path = tmp_path / "scope_test.db"
     orch = ScanOrchestrator(db_path=db_path)

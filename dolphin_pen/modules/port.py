@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 import structlog
 
-from localscan.modules.base import (
+from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
     Scanner,
@@ -85,7 +85,7 @@ def _detect_protocol(port: int, banner: str) -> Protocol:
         banner: Raw text received from the service (may be empty).
 
     Returns:
-        The most likely :class:`~localscan.modules.base.Protocol`.
+        The most likely :class:`~dolphin_pen.modules.base.Protocol`.
     """
     if port in _HTTPS_PORTS:
         return Protocol.HTTPS
@@ -109,7 +109,7 @@ async def _probe_port(host: str, port: int) -> Service | None:
         port: TCP port number.
 
     Returns:
-        A :class:`~localscan.modules.base.Service` if the port is open,
+        A :class:`~dolphin_pen.modules.base.Service` if the port is open,
         ``None`` if it is closed or filtered.
     """
     try:
@@ -215,7 +215,7 @@ class PortScanner(Scanner):
             target: The host to probe (must be localhost per ScopeGuard).
 
         Returns:
-            A list of :class:`~localscan.modules.base.Service` objects for
+            A list of :class:`~dolphin_pen.modules.base.Service` objects for
             every open port.
         """
         log.debug("port.discover.started", target=str(target), ports=self.DEFAULT_PORTS)
@@ -255,7 +255,7 @@ class PortScanner(Scanner):
             service: The service to scan (typically from :py:meth:`discover`).
 
         Returns:
-            A non-empty list of :class:`~localscan.modules.base.RawFinding`
+            A non-empty list of :class:`~dolphin_pen.modules.base.RawFinding`
             objects.
         """
         version_detail = ""

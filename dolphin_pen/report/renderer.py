@@ -1,4 +1,4 @@
-"""Report renderers for localscan scan sessions.
+"""Report renderers for dolphin_pen scan sessions.
 
 Supports three output formats:
   - JSON  — structured machine-readable dump
@@ -17,7 +17,7 @@ import structlog
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from localscan.store.models import FindingORM, ScanSessionORM
+from dolphin_pen.store.models import FindingORM, ScanSessionORM
 
 __all__ = [
     "render",
@@ -91,8 +91,8 @@ def render_json(session: ScanSessionORM, findings: list[FindingORM]) -> str:
     Findings are sorted by CVSS score descending.
 
     Args:
-        session: The :class:`~localscan.store.models.ScanSessionORM` to report on.
-        findings: All :class:`~localscan.store.models.FindingORM` rows for the session.
+        session: The :class:`~dolphin_pen.store.models.ScanSessionORM` to report on.
+        findings: All :class:`~dolphin_pen.store.models.FindingORM` rows for the session.
 
     Returns:
         A pretty-printed JSON string.
@@ -162,7 +162,7 @@ def render_markdown(session: ScanSessionORM, findings: list[FindingORM]) -> str:
     lines: list[str] = []
 
     # Header
-    lines.append("# localscan Report")
+    lines.append("# dolphin_pen Report")
     lines.append("")
     lines.append(f"**Target:** {session.target}  ")
     lines.append(f"**Session:** {session.id}  ")
@@ -227,7 +227,7 @@ _HTML_TEMPLATE = """\
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>localscan Report — {target}</title>
+  <title>dolphin_pen Report — {target}</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     *, *::before, *::after {{ box-sizing: border-box; }}
@@ -299,7 +299,7 @@ _HTML_TEMPLATE = """\
   </style>
 </head>
 <body>
-  <h1>localscan Report</h1>
+  <h1>dolphin_pen Report</h1>
   <div class="meta">
     <span><strong>Target:</strong> {target}</span>
     <span><strong>Session:</strong> {session_id}</span>
@@ -569,7 +569,7 @@ def load_session_findings(
 
     Args:
         session_id: The UUID string of the scan session to load.
-        engine: A SQLAlchemy engine connected to the localscan database.
+        engine: A SQLAlchemy engine connected to the dolphin_pen database.
 
     Returns:
         A tuple of ``(ScanSessionORM, list[FindingORM])``.

@@ -1,6 +1,6 @@
-# localscan — orchestration prompt for Claude Code
+# dolphin_pen — orchestration prompt for Claude Code
 
-You are the orchestrator for building `localscan`, a CLI-based automated
+You are the orchestrator for building `dolphin-pen`, a CLI-based automated
 pen-testing tool that scans localhost services. Read `CLAUDE.md`,
 `PROJECT.md`, and `SKILLS.md` in full before doing anything else.
 
@@ -29,7 +29,7 @@ Each subagent works in its own module. They share no state — safe to run
 in parallel.
 
 ### Subagent 1A — data models & store
-**Files:** `localscan/store/models.py`, `localscan/store/db.py`
+**Files:** `dolphin_pen/store/models.py`, `dolphin_pen/store/db.py`
 
 Build the SQLAlchemy models and session factory:
 - `ScanSession`: id (uuid), target, started_at, finished_at, status
@@ -39,12 +39,12 @@ Build the SQLAlchemy models and session factory:
 - `ExploitAttempt`: id, finding_id (FK), exploit_class, outcome, output (text),
   timestamp
 
-Use SQLite by default. Path configurable via `LOCALSCAN_DB` env var.
+Use SQLite by default. Path configurable via `DOLPHIN_PEN_DB` env var.
 Write Alembic migration for initial schema.
 Write `pytest` unit tests: create session, insert finding, query by severity.
 
 ### Subagent 1B — base scanner & exploit ABCs
-**Files:** `localscan/modules/base.py`, `localscan/exploits/base.py`
+**Files:** `dolphin_pen/modules/base.py`, `dolphin_pen/exploits/base.py`
 
 ```python
 # modules/base.py
@@ -71,15 +71,15 @@ Also define shared dataclasses: `Target`, `Service`, `RawFinding`,
 Write unit tests that instantiate stub implementations.
 
 ### Subagent 1C — CLI skeleton
-**Files:** `localscan/cli/main.py`, `localscan/cli/output.py`
+**Files:** `dolphin_pen/cli/main.py`, `dolphin_pen/cli/output.py`
 
 Build the Typer CLI with these subcommands:
 ```
-localscan scan   --target HOST:PORT [--modules all|port,http,graphql,ws,grpc,webapp]
+dolphin-pen scan   --target HOST:PORT [--modules all|port,http,graphql,ws,grpc,webapp]
                  [--exploit auto|manual|none] [--rate-limit N] [--out json|md|html]
-localscan report --session SESSION_ID [--out json|md|html]
-localscan list   # list past sessions with summary
-localscan config # show/set config (db path, default rate limit)
+dolphin-pen report --session SESSION_ID [--out json|md|html]
+dolphin-pen list   # list past sessions with summary
+dolphin-pen config # show/set config (db path, default rate limit)
 ```
 
 Use `rich` for all terminal output: progress bars per module, coloured
@@ -94,7 +94,7 @@ Write tests using Typer's test client.
 All extend `Scanner` from Wave 1B. Each must pass `mypy --strict`.
 
 ### Subagent 2A — port scanner
-**File:** `localscan/modules/port.py`
+**File:** `dolphin_pen/modules/port.py`
 
 - Use `asyncio` raw sockets for fast SYN-equivalent probing on localhost
 - Fall back to `python-nmap` for service version detection
@@ -102,7 +102,7 @@ All extend `Scanner` from Wave 1B. Each must pass `mypy --strict`.
 - Return `Service` objects with port, protocol, banner, version
 
 ### Subagent 2B — HTTP / REST API scanner
-**File:** `localscan/modules/http_api.py`
+**File:** `dolphin_pen/modules/http_api.py`
 
 Checks to implement (all via `httpx` async):
 - OpenAPI/Swagger spec discovery (`/openapi.json`, `/docs`, `/swagger.json`)
@@ -117,7 +117,7 @@ Wrap `nuclei` as subprocess for CVE template matching if binary is present
 (graceful skip if not installed).
 
 ### Subagent 2C — GraphQL scanner
-**File:** `localscan/modules/graphql.py`
+**File:** `dolphin_pen/modules/graphql.py`
 
 - Detect GraphQL endpoint (`/graphql`, `/api/graphql`, query param)
 - Introspection enabled check
@@ -128,7 +128,7 @@ Wrap `nuclei` as subprocess for CVE template matching if binary is present
 - Use `gql` library for query construction
 
 ### Subagent 2D — WebSocket & gRPC scanner
-**File:** `localscan/modules/ws_grpc.py`
+**File:** `dolphin_pen/modules/ws_grpc.py`
 
 WebSocket:
 - Upgrade attempt without `Origin` header
@@ -144,7 +144,7 @@ gRPC:
 - Use `grpcio` library
 
 ### Subagent 2E — Web app scanner
-**File:** `localscan/modules/webapp.py`
+**File:** `dolphin_pen/modules/webapp.py`
 
 Drive OWASP ZAP in headless daemon mode via its REST API (`python-owasp-zap-v2.4`):
 - Spider the target
@@ -165,28 +165,28 @@ All extend `Exploit` from Wave 1B. Set `safe_to_auto = True` only when
 the exploit makes no writes and sends no real credentials.
 
 ### Subagent 3A — SQLi prober
-**File:** `localscan/exploits/sqli.py`
+**File:** `dolphin_pen/exploits/sqli.py`
 - Programmatic `sqlmap` wrapper (subprocess) for detection only
 - `--technique=B --level=1 --risk=1 --batch --no-cast` — boolean blind only
 - `safe_to_auto = True` (detection, no dump)
 - Parse sqlmap output into `ExploitResult`
 
 ### Subagent 3B — IDOR / BOLA
-**File:** `localscan/exploits/idor.py`
+**File:** `dolphin_pen/exploits/idor.py`
 - For each endpoint with numeric/uuid path param, iterate IDs ±5
 - Compare response bodies for cross-user data
 - `safe_to_auto = True` (read-only GETs)
 - Heuristic: flag if response 200 and body differs from own-resource shape
 
 ### Subagent 3C — SSRF prober
-**File:** `localscan/exploits/ssrf.py`
+**File:** `dolphin_pen/exploits/ssrf.py`
 - Inject `http://127.0.0.1:<port>` into URL/body params
 - Only probe ports from the port scan results (already known open)
 - `safe_to_auto = True` (no exfil, probes only known-open internal ports)
 - Use `httpx` with short timeout; detect via response time delta or error type
 
 ### Subagent 3D — Auth bypass
-**File:** `localscan/exploits/auth_bypass.py`
+**File:** `dolphin_pen/exploits/auth_bypass.py`
 - JWT none algorithm: re-sign token with `alg: none`
 - JWT secret brute: try top-20 common secrets via `python-jose`
 - Default credentials: try `admin:admin`, `admin:password`, `root:root`
@@ -199,7 +199,7 @@ the exploit makes no writes and sends no real credentials.
 ## Wave 4 — orchestrator & report (2 parallel subagents)
 
 ### Subagent 4A — scan orchestrator
-**File:** `localscan/engine/orchestrator.py`
+**File:** `dolphin_pen/engine/orchestrator.py`
 
 ```python
 class ScanOrchestrator:
@@ -218,7 +218,7 @@ Implement `RateLimiter`: token bucket, default 10 req/s, configurable.
 Wire up `rich.Live` progress display during scan.
 
 ### Subagent 4B — report renderer
-**File:** `localscan/report/renderer.py`
+**File:** `dolphin_pen/report/renderer.py`
 
 Three output formats from a `ScanSession`:
 
@@ -240,11 +240,11 @@ blocks. No external runtime dependencies.
 2. Wire CLI `report` command to `renderer.py`.
 3. Write an end-to-end integration test:
    - Spin up a deliberately vulnerable `Flask` app (fixture in `tests/fixtures/vuln_app.py`)
-   - Run `localscan scan --target localhost:5000 --exploit auto`
+   - Run `dolphin-pen scan --target localhost:5000 --exploit auto`
    - Assert: session created, ≥1 finding, report renders without error
-4. Run `ruff check .` and `mypy --strict localscan/` — fix all errors.
+4. Run `ruff check .` and `mypy --strict dolphin_pen/` — fix all errors.
 5. Write `README.md` with install, quickstart, and module table.
-6. Commit as "feat: complete localscan v0.1".
+6. Commit as "feat: complete dolphin-pen v0.1".
 
 ---
 

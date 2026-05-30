@@ -1,6 +1,6 @@
 """Deliberately vulnerable Flask application for integration testing.
 
-Exposes intentionally insecure endpoints to exercise localscan modules.
+Exposes intentionally insecure endpoints to exercise dolphin_pen modules.
 DO NOT run this outside of a test environment.
 """
 

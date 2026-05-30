@@ -9,7 +9,7 @@ for dependencies, patterns, and style for every subagent in this project.
 
 ```toml
 [project]
-name = "localscan"
+name = "dolphin-pen"
 version = "0.1.0"
 requires-python = ">=3.11"
 
@@ -41,7 +41,7 @@ dev = [
 ]
 
 [project.scripts]
-localscan = "localscan.cli.main:app"
+dolphin-pen = "dolphin_pen.cli.main:app"
 ```
 
 ---
@@ -200,14 +200,14 @@ def findings_table(findings: list[Finding]) -> Table:
 
 ## Error handling conventions
 
-Define project exceptions in `localscan/exceptions.py`:
+Define project exceptions in `dolphin_pen/exceptions.py`:
 
 ```python
-class LocalScanError(Exception): ...
-class OutOfScopeError(LocalScanError): ...
-class ToolNotInstalledError(LocalScanError): ...
-class ScanTimeoutError(LocalScanError): ...
-class ModuleError(LocalScanError):
+class DolphinPenError(Exception): ...
+class OutOfScopeError(DolphinPenError): ...
+class ToolNotInstalledError(DolphinPenError): ...
+class ScanTimeoutError(DolphinPenError): ...
+class ModuleError(DolphinPenError):
     def __init__(self, module: str, cause: Exception):
         self.module = module
         self.cause = cause
@@ -239,7 +239,7 @@ def service_fixture() -> Service:
 Mark all async tests with `@pytest.mark.asyncio`.
 Use `pytest-mock`'s `mocker.patch` for all external calls.
 Integration tests go in `tests/integration/` and are skipped in CI
-unless `LOCALSCAN_RUN_INTEGRATION=1` is set.
+unless `DOLPHIN_PEN_RUN_INTEGRATION=1` is set.
 
 ---
 
@@ -279,14 +279,14 @@ test:
 	pytest tests/unit -v
 
 test-integration:
-	LOCALSCAN_RUN_INTEGRATION=1 pytest tests/integration -v
+	DOLPHIN_PEN_RUN_INTEGRATION=1 pytest tests/integration -v
 
 lint:
-	ruff check localscan/
-	mypy --strict localscan/
+	ruff check dolphin_pen/
+	mypy --strict dolphin_pen/
 
 scan:
-	localscan scan --target localhost:$(PORT)
+	dolphin-pen scan --target localhost:$(PORT)
 ```
 
 ---
@@ -299,4 +299,4 @@ scan:
 - Never catch bare `Exception` without re-raising or logging
 - Never set `safe_to_auto = True` on any exploit that sends credentials
 - Never target IPs outside `127.0.0.0/8` — `ScopeGuard` will raise
-- Never write to disk outside `~/.localscan/` without user confirmation
+- Never write to disk outside `~/.dolphin-pen/` without user confirmation

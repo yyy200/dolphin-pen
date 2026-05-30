@@ -1,4 +1,4 @@
-# CLAUDE.md — localscan
+# CLAUDE.md — dolphin_pen
 
 This file is read by Claude Code at the start of every session.
 Do not delete it. Update it when architectural decisions change.
@@ -7,7 +7,7 @@ Do not delete it. Update it when architectural decisions change.
 
 ## What this project is
 
-`localscan` is a Python CLI tool for automated pen-testing of services
+`dolphin-pen` is a Python CLI tool for automated pen-testing of services
 running on localhost. It is a developer tool — the implicit assumption
 is that the operator owns the target. The scope guard hard-blocks
 any target outside 127.0.0.0/8 and ::1.
@@ -53,7 +53,7 @@ any target outside 127.0.0.0/8 and ::1.
 ## Directory layout
 
 ```
-localscan/
+dolphin_pen/
 ├── cli/          # Typer app, rich output helpers
 ├── engine/       # Orchestrator, ScopeGuard, RateLimiter
 ├── modules/      # Scanner subclasses (one file per protocol)
@@ -105,10 +105,10 @@ stubs in all subclasses before committing.
 
 | Variable         | Default            | Purpose                     |
 |------------------|--------------------|-----------------------------|
-| LOCALSCAN_DB     | ~/.localscan/db.sqlite | SQLite path             |
-| LOCALSCAN_RATE   | 10                 | Requests/sec rate limit     |
-| LOCALSCAN_ZAP    | http://localhost:8080 | ZAP API base URL         |
-| LOCALSCAN_DEBUG  | 0                  | Set 1 for structlog DEBUG   |
+| DOLPHIN_PEN_DB     | ~/.dolphin-pen/db.sqlite | SQLite path             |
+| DOLPHIN_PEN_RATE   | 10                 | Requests/sec rate limit     |
+| DOLPHIN_PEN_ZAP    | http://localhost:8080 | ZAP API base URL         |
+| DOLPHIN_PEN_DEBUG  | 0                  | Set 1 for structlog DEBUG   |
 
 ---
 

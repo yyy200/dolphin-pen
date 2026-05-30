@@ -1,13 +1,13 @@
-"""Typer CLI application for localscan.
+"""Typer CLI application for dolphin_pen.
 
-Entry point: ``localscan.cli.main:app`` (registered in pyproject.toml).
+Entry point: ``dolphin_pen.cli.main:app`` (registered in pyproject.toml).
 
 Sub-commands
 ------------
 scan        Scan a localhost service for vulnerabilities.
 report      Re-render a report for a past scan session.
 list        List all past scan sessions.
-config      Show or set localscan configuration.
+config      Show or set dolphin_pen configuration.
 """
 
 from __future__ import annotations
@@ -20,18 +20,18 @@ from pathlib import Path
 
 import typer
 
-from localscan.cli.output import console, print_banner, sessions_table
-from localscan.engine.orchestrator import ExploitMode, ScanConfig, ScanOrchestrator
-from localscan.exceptions import OutOfScopeError
-from localscan.modules.base import Target
-from localscan.report.renderer import ReportFormat, load_session_findings, render
-from localscan.store.db import get_engine, get_session
-from localscan.store.models import FindingORM, ScanSessionORM
+from dolphin_pen.cli.output import console, print_banner, sessions_table
+from dolphin_pen.engine.orchestrator import ExploitMode, ScanConfig, ScanOrchestrator
+from dolphin_pen.exceptions import OutOfScopeError
+from dolphin_pen.modules.base import Target
+from dolphin_pen.report.renderer import ReportFormat, load_session_findings, render
+from dolphin_pen.store.db import get_engine, get_session
+from dolphin_pen.store.models import FindingORM, ScanSessionORM
 
 __all__ = ["app"]
 
 app = typer.Typer(
-    name="localscan",
+    name="dolphin-pen",
     help="Localhost pen-testing CLI — scan services on 127.x before you ship.",
     add_completion=False,
 )
@@ -45,10 +45,10 @@ _VALID_OUT_FORMATS: frozenset[str] = frozenset({"json", "md", "html"})
 _TARGET_RE = re.compile(r"^[A-Za-z0-9._-]+:\d+$")
 
 _DEFAULT_CONFIG: dict[str, str] = {
-    "LOCALSCAN_DB": "~/.localscan/db.sqlite",
-    "LOCALSCAN_RATE": "10",
-    "LOCALSCAN_ZAP": "http://localhost:8080",
-    "LOCALSCAN_DEBUG": "0",
+    "DOLPHIN_PEN_DB": "~/.dolphin-pen/db.sqlite",
+    "DOLPHIN_PEN_RATE": "10",
+    "DOLPHIN_PEN_ZAP": "http://localhost:8080",
+    "DOLPHIN_PEN_DEBUG": "0",
 }
 
 
@@ -96,7 +96,7 @@ def _validate_out_format(out: str) -> None:
 
 def _db_path() -> Path | None:
     """Return the configured DB path from env var, or None for default."""
-    db_path_env = os.environ.get("LOCALSCAN_DB")
+    db_path_env = os.environ.get("DOLPHIN_PEN_DB")
     return Path(db_path_env).expanduser() if db_path_env else None
 
 
@@ -205,10 +205,10 @@ def list_sessions() -> None:
 @app.command()
 def config(
     set_key: str | None = typer.Option(
-        None, "--set", help="KEY=VALUE pair to configure (e.g. LOCALSCAN_RATE=5)"
+        None, "--set", help="KEY=VALUE pair to configure (e.g. DOLPHIN_PEN_RATE=5)"
     ),
 ) -> None:
-    """Show or set localscan configuration."""
+    """Show or set dolphin_pen configuration."""
     if set_key is not None:
         console.print(f"[green]Config:[/] {set_key}")
         return

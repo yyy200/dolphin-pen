@@ -10,7 +10,7 @@ from typing import Any
 
 import structlog
 
-from localscan.modules.base import (
+from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
     Scanner,
@@ -109,7 +109,7 @@ class WsGrpcScanner(Scanner):
             target: The host and port to probe (must be localhost).
 
         Returns:
-            A (possibly empty) list of :class:`~localscan.modules.base.Service`
+            A (possibly empty) list of :class:`~dolphin_pen.modules.base.Service`
             objects for each protocol detected.
         """
         log.debug("ws_grpc.discover.started", target=str(target))
@@ -216,7 +216,7 @@ class WsGrpcScanner(Scanner):
             service: The service to scan (typically from :py:meth:`discover`).
 
         Returns:
-            A (possibly empty) list of :class:`~localscan.modules.base.RawFinding`
+            A (possibly empty) list of :class:`~dolphin_pen.modules.base.RawFinding`
             objects.
         """
         log.debug(

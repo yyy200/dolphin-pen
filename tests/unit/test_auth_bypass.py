@@ -1,4 +1,4 @@
-"""Unit tests for localscan/exploits/auth_bypass.py."""
+"""Unit tests for dolphin_pen/exploits/auth_bypass.py."""
 
 from __future__ import annotations
 
@@ -6,13 +6,13 @@ import httpx
 import pytest
 from jose import jwt as jose_jwt
 
-from localscan.exploits.auth_bypass import (
+from dolphin_pen.exploits.auth_bypass import (
     DefaultCredsExploit,
     JwtBruteExploit,
     JwtNoneExploit,
 )
-from localscan.exploits.base import RiskClass
-from localscan.modules.base import Protocol, Service
+from dolphin_pen.exploits.base import RiskClass
+from dolphin_pen.modules.base import Protocol, Service
 
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""Unit tests for localscan/modules/port.py."""
+"""Unit tests for dolphin_pen/modules/port.py."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from localscan.modules.base import Protocol, RawFinding, Service, Severity, Target
-from localscan.modules.port import PortScanner, tool_available
+from dolphin_pen.modules.base import Protocol, RawFinding, Service, Severity, Target
+from dolphin_pen.modules.port import PortScanner, tool_available
 
 
 # ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ async def test_discover_open_port(mocker: pytest.MonkeyPatch) -> None:
             return reader, writer
         raise ConnectionRefusedError
 
-    mocker.patch("localscan.modules.port.asyncio.open_connection", side_effect=fake_open_connection)
+    mocker.patch("dolphin_pen.modules.port.asyncio.open_connection", side_effect=fake_open_connection)
 
     scanner = PortScanner()
     target = Target(host="127.0.0.1", port=80)
@@ -62,7 +62,7 @@ async def test_discover_open_port(mocker: pytest.MonkeyPatch) -> None:
 async def test_discover_closed_port(mocker: pytest.MonkeyPatch) -> None:
     """discover() returns an empty list when all ports refuse connections."""
     mocker.patch(
-        "localscan.modules.port.asyncio.open_connection",
+        "dolphin_pen.modules.port.asyncio.open_connection",
         side_effect=ConnectionRefusedError,
     )
 
@@ -85,7 +85,7 @@ async def test_discover_timeout(mocker: pytest.MonkeyPatch) -> None:
 
     # wait_for wraps open_connection; patch it to raise TimeoutError directly
     mocker.patch(
-        "localscan.modules.port.asyncio.wait_for",
+        "dolphin_pen.modules.port.asyncio.wait_for",
         side_effect=asyncio.TimeoutError,
     )
 
@@ -110,7 +110,7 @@ async def test_discover_redis_pong(mocker: pytest.MonkeyPatch) -> None:
             return reader, writer
         raise ConnectionRefusedError
 
-    mocker.patch("localscan.modules.port.asyncio.open_connection", side_effect=fake_open_connection)
+    mocker.patch("dolphin_pen.modules.port.asyncio.open_connection", side_effect=fake_open_connection)
 
     scanner = PortScanner()
     target = Target(host="127.0.0.1", port=6379)
@@ -129,7 +129,7 @@ async def test_discover_redis_pong(mocker: pytest.MonkeyPatch) -> None:
 @pytest.mark.asyncio
 async def test_scan_returns_finding(mocker: pytest.MonkeyPatch) -> None:
     """scan() returns at least one RawFinding when nmap is not available."""
-    mocker.patch("localscan.modules.port.tool_available", return_value=False)
+    mocker.patch("dolphin_pen.modules.port.tool_available", return_value=False)
 
     scanner = PortScanner()
     service = Service(host="127.0.0.1", port=80, protocol=Protocol.HTTP)
@@ -164,9 +164,9 @@ _NMAP_XML = """\
 @pytest.mark.asyncio
 async def test_scan_with_nmap(mocker: pytest.MonkeyPatch) -> None:
     """scan() populates version info from nmap XML output when nmap is available."""
-    mocker.patch("localscan.modules.port.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.port.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.port.run_tool",
+        "dolphin_pen.modules.port.run_tool",
         new_callable=AsyncMock,
         return_value=(0, _NMAP_XML, ""),
     )
@@ -189,9 +189,9 @@ async def test_scan_with_nmap(mocker: pytest.MonkeyPatch) -> None:
 @pytest.mark.asyncio
 async def test_scan_nmap_nonzero_rc(mocker: pytest.MonkeyPatch) -> None:
     """scan() still returns an INFO finding even when nmap exits non-zero."""
-    mocker.patch("localscan.modules.port.tool_available", return_value=True)
+    mocker.patch("dolphin_pen.modules.port.tool_available", return_value=True)
     mocker.patch(
-        "localscan.modules.port.run_tool",
+        "dolphin_pen.modules.port.run_tool",
         new_callable=AsyncMock,
         return_value=(1, "", "nmap: permission denied"),
     )
