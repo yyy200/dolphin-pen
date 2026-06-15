@@ -21,8 +21,16 @@ from pathlib import Path
 import typer
 
 from dolphin_pen.cli.output import console, print_banner, sessions_table
+from dolphin_pen.config import (
+    DEFAULTS,
+    config_path,
+    get_config,
+    load_config,
+    parse_set_arg,
+    set_config,
+)
 from dolphin_pen.engine.orchestrator import ExploitMode, ScanConfig, ScanOrchestrator
-from dolphin_pen.exceptions import OutOfScopeError
+from dolphin_pen.exceptions import OutOfScopeError, ScanTimeoutError
 from dolphin_pen.modules.base import Target
 from dolphin_pen.report.renderer import ReportFormat, load_session_findings, render
 from dolphin_pen.store.db import get_engine, get_session
@@ -43,13 +51,6 @@ app = typer.Typer(
 _VALID_EXPLOIT_MODES: frozenset[str] = frozenset({"auto", "manual", "none"})
 _VALID_OUT_FORMATS: frozenset[str] = frozenset({"json", "md", "html"})
 _TARGET_RE = re.compile(r"^[A-Za-z0-9._-]+:\d+$")
-
-_DEFAULT_CONFIG: dict[str, str] = {
-    "DOLPHIN_PEN_DB": "~/.dolphin-pen/db.sqlite",
-    "DOLPHIN_PEN_RATE": "10",
-    "DOLPHIN_PEN_ZAP": "http://localhost:8080",
-    "DOLPHIN_PEN_DEBUG": "0",
-}
 
 
 def _validate_target(target: str) -> None:
@@ -95,9 +96,16 @@ def _validate_out_format(out: str) -> None:
 
 
 def _db_path() -> Path | None:
-    """Return the configured DB path from env var, or None for default."""
-    db_path_env = os.environ.get("DOLPHIN_PEN_DB")
-    return Path(db_path_env).expanduser() if db_path_env else None
+    """Return the configured DB path (env > config file), or None for default.
+
+    Returns ``None`` when the value is unset or equal to the documented default
+    so that :func:`~dolphin_pen.store.db.get_engine` applies its own default
+    resolution.
+    """
+    raw = get_config("DOLPHIN_PEN_DB")
+    if raw is None or raw == DEFAULTS["DOLPHIN_PEN_DB"]:
+        return None
+    return Path(raw).expanduser()
 
 
 # ---------------------------------------------------------------------------
@@ -143,6 +151,9 @@ def scan(
         session = asyncio.run(orch.run(scan_target))
     except OutOfScopeError as exc:
         console.print(f"[bold red]Error:[/] {exc}")
+        raise typer.Exit(code=1) from exc
+    except ScanTimeoutError as exc:
+        console.print(f"[bold red]Scan timed out:[/] {exc}")
         raise typer.Exit(code=1) from exc
     except Exception as exc:
         console.print(f"[bold red]Scan failed:[/] {exc}")
@@ -210,11 +221,24 @@ def config(
 ) -> None:
     """Show or set dolphin_pen configuration."""
     if set_key is not None:
-        console.print(f"[green]Config:[/] {set_key}")
+        try:
+            key, value = parse_set_arg(set_key)
+            set_config(key, value)
+        except ValueError as exc:
+            console.print(f"[bold red]Error:[/] {exc}")
+            raise typer.Exit(code=1) from exc
+        console.print(f"[green]Config set:[/] {key}={value}")
+        console.print(f"[dim]Saved to {config_path()}[/]")
         return
 
     console.print("[bold]Current configuration[/]")
-    for key, default in _DEFAULT_CONFIG.items():
-        value = os.environ.get(key, default)
-        source = "[dim](env)[/]" if key in os.environ else "[dim](default)[/]"
-        console.print(f"  [cyan]{key}[/] = [green]{value}[/]  {source}")
+    file_cfg = load_config()
+    for key in DEFAULTS:
+        resolved = get_config(key)
+        if key in os.environ:
+            source = "[dim](env)[/]"
+        elif key in file_cfg:
+            source = "[dim](config)[/]"
+        else:
+            source = "[dim](default)[/]"
+        console.print(f"  [cyan]{key}[/] = [green]{resolved}[/]  {source}")

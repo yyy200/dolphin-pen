@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import shutil
 import xml.etree.ElementTree as ET
 
 import structlog
 
+# Re-exported so module code and tests can patch ``dolphin_pen.modules.port.run_tool``
+# / ``tool_available`` while the single implementation lives in engine.subprocess.
+from dolphin_pen.engine.subprocess import run_tool, tool_available
 from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
@@ -17,12 +19,12 @@ from dolphin_pen.modules.base import (
     Target,
 )
 
-__all__ = ["PortScanner"]
+__all__ = ["PortScanner", "run_tool", "tool_available"]
 
 log = structlog.get_logger(__name__)
 
 # ---------------------------------------------------------------------------
-# Subprocess helpers
+# Probe constants
 # ---------------------------------------------------------------------------
 
 _CONNECT_TIMEOUT = 1.0  # seconds for initial TCP connect
@@ -30,41 +32,6 @@ _BANNER_TIMEOUT = 2.0   # seconds for banner read after connect
 _BANNER_PROBE = b"HEAD / HTTP/1.0\r\n\r\n"
 _BANNER_READ_SIZE = 512
 _REDIS_PROBE = b"PING\r\n"
-
-
-async def run_tool(args: list[str], timeout: int = 30) -> tuple[int, str, str]:
-    """Run an external tool as a subprocess.
-
-    Args:
-        args: Command and arguments list (e.g. ``["nmap", "-sV", ...]``).
-        timeout: Maximum number of seconds to wait for the process.
-
-    Returns:
-        A 3-tuple of ``(returncode, stdout, stderr)``.
-
-    Raises:
-        asyncio.TimeoutError: If the subprocess exceeds *timeout* seconds.
-    """
-    proc = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except TimeoutError:
-        proc.kill()
-        raise
-    return proc.returncode or 0, stdout.decode(), stderr.decode()
-
-
-def tool_available(name: str) -> bool:
-    """Return True if *name* is resolvable via PATH.
-
-    Args:
-        name: Binary name to look up (e.g. ``"nmap"``).
-    """
-    return shutil.which(name) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -205,28 +172,33 @@ class PortScanner(Scanner):
     ]
 
     async def discover(self, target: Target) -> list[Service]:
-        """Probe all :py:attr:`DEFAULT_PORTS` concurrently and return open services.
+        """Probe the target port plus :py:attr:`DEFAULT_PORTS` and return open services.
 
-        Each port is probed with a 1 s connect timeout.  Closed/filtered ports
-        are silently skipped.  An optional banner grab (2 s timeout) determines
-        the application protocol.
+        The explicitly requested ``target.port`` is always probed even when it
+        is not one of the defaults, so scanning a service on a non-standard
+        port (e.g. ``localhost:15000``) discovers it.  Each port is probed with
+        a 1 s connect timeout; closed/filtered ports are silently skipped.  An
+        optional banner grab (2 s timeout) determines the application protocol.
 
         Args:
-            target: The host to probe (must be localhost per ScopeGuard).
+            target: The host and port to probe (must be localhost per ScopeGuard).
 
         Returns:
             A list of :class:`~dolphin_pen.modules.base.Service` objects for
             every open port.
         """
-        log.debug("port.discover.started", target=str(target), ports=self.DEFAULT_PORTS)
+        # Always include the explicit target port; dict.fromkeys dedups while
+        # preserving order.
+        ports = list(dict.fromkeys([target.port, *self.DEFAULT_PORTS]))
+        log.debug("port.discover.started", target=str(target), ports=ports)
 
         results = await asyncio.gather(
-            *[_probe_port(target.host, port) for port in self.DEFAULT_PORTS],
+            *[_probe_port(target.host, port) for port in ports],
             return_exceptions=True,
         )
 
         services: list[Service] = []
-        for port, result in zip(self.DEFAULT_PORTS, results, strict=False):
+        for port, result in zip(ports, results, strict=False):
             if isinstance(result, BaseException):
                 log.warning(
                     "port.probe_exception",
