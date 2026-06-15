@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import shutil
 from typing import Any
 
 import structlog
 
+# Re-exported so tests can patch ``dolphin_pen.modules.ws_grpc.run_tool`` /
+# ``tool_available`` while the single implementation lives in engine.subprocess.
+from dolphin_pen.engine.subprocess import run_tool, tool_available
 from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
@@ -19,12 +21,12 @@ from dolphin_pen.modules.base import (
     Target,
 )
 
-__all__ = ["WsGrpcScanner"]
+__all__ = ["WsGrpcScanner", "run_tool", "tool_available"]
 
 log = structlog.get_logger(__name__)
 
 # ---------------------------------------------------------------------------
-# Subprocess helpers (mirrors port.py pattern from SKILLS.md)
+# Probe constants
 # ---------------------------------------------------------------------------
 
 _WS_CONNECT_TIMEOUT = 3.0  # seconds for WebSocket connection attempts
@@ -32,41 +34,6 @@ _WS_MESSAGE_TIMEOUT = 5.0  # seconds to wait for a message echo
 _GRPC_CONNECT_TIMEOUT = 2.0  # seconds for gRPC channel_ready
 
 _WS_PATHS = ["/ws", "/websocket", "/socket"]
-
-
-async def run_tool(args: list[str], timeout: int = 30) -> tuple[int, str, str]:
-    """Run an external tool as a subprocess.
-
-    Args:
-        args: Command and arguments list (e.g. ``["grpcurl", "-plaintext", ...]``).
-        timeout: Maximum number of seconds to wait for the process.
-
-    Returns:
-        A 3-tuple of ``(returncode, stdout, stderr)``.
-
-    Raises:
-        asyncio.TimeoutError: If the subprocess exceeds *timeout* seconds.
-    """
-    proc = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except TimeoutError:
-        proc.kill()
-        raise
-    return proc.returncode or 0, stdout.decode(), stderr.decode()
-
-
-def tool_available(name: str) -> bool:
-    """Return True if *name* is resolvable via PATH.
-
-    Args:
-        name: Binary name to look up (e.g. ``"grpcurl"``).
-    """
-    return shutil.which(name) is not None
 
 
 # ---------------------------------------------------------------------------

@@ -6,8 +6,10 @@ orchestrator / renderer so no real network activity is performed.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from typer.testing import CliRunner
 
 from dolphin_pen.cli.main import app
@@ -15,6 +17,12 @@ from dolphin_pen.cli.main import app
 __all__: list[str] = []
 
 runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point the config store at a throwaway file so tests never touch $HOME."""
+    monkeypatch.setenv("DOLPHIN_PEN_CONFIG", str(tmp_path / "config.json"))
 
 
 def _make_mock_session(session_id: str = "test-session-id") -> MagicMock:

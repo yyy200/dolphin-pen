@@ -12,7 +12,9 @@ Only targets within ``127.0.0.0/8`` or ``::1`` are permitted.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -20,8 +22,11 @@ from uuid import uuid4
 
 import structlog
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from dolphin_pen.exceptions import OutOfScopeError
+from dolphin_pen.engine.ratelimit import RateLimiter, set_active_rate_limiter
+from dolphin_pen.exceptions import OutOfScopeError, ScanTimeoutError
 from dolphin_pen.exploits.auth_bypass import (
     DefaultCredsExploit,
     JwtBruteExploit,
@@ -59,14 +64,17 @@ log = structlog.get_logger(__name__)
 class ScopeGuard:
     """Validates that scan targets are within localhost scope.
 
-    Only IPv4 loopback (``127.0.0.0/8``), the literal hostnames
-    ``"localhost"`` and ``"127.0.0.1"``, and the IPv6 loopback ``"::1"``
-    are permitted.  Any other target raises :exc:`OutOfScopeError`
-    immediately — before any packet is sent.
+    Only the IPv4 loopback range (``127.0.0.0/8``), the IPv6 loopback
+    (``::1``), and the literal hostname ``"localhost"`` are permitted.  Any
+    other target raises :exc:`OutOfScopeError` immediately — before any packet
+    is sent.
+
+    The host is parsed with :mod:`ipaddress` rather than matched by string
+    prefix, so look-alike hostnames such as ``127.0.0.1.attacker.example`` (or
+    any name an attacker can point at a non-loopback address) are rejected.
     """
 
-    ALLOWED_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
-    LOOPBACK_PREFIX: str = "127."
+    ALLOWED_HOSTNAMES: frozenset[str] = frozenset({"localhost"})
 
     @staticmethod
     def validate(target: Target) -> None:
@@ -76,66 +84,33 @@ class ScopeGuard:
             target: The scan target to validate.
 
         Raises:
-            OutOfScopeError: When ``target.host`` is not within the
-                ``127.0.0.0/8`` range or the ``::1`` address.
+            OutOfScopeError: When ``target.host`` is neither the literal
+                ``"localhost"`` nor an IP address within ``127.0.0.0/8`` or
+                equal to ``::1``.
         """
         host = target.host
-        if host in ScopeGuard.ALLOWED_HOSTS:
+        if host in ScopeGuard.ALLOWED_HOSTNAMES:
             return
-        if host.startswith(ScopeGuard.LOOPBACK_PREFIX):
+
+        try:
+            addr = ipaddress.ip_address(host)
+        except ValueError:
+            # Not an IP literal and not an allowed hostname → out of scope.
+            raise OutOfScopeError(
+                f"Target '{host}' is outside localhost scope. "
+                "dolphin_pen only scans 127.0.0.0/8, ::1, and 'localhost'."
+            ) from None
+
+        in_scope = addr in ipaddress.ip_network("127.0.0.0/8") or addr == (
+            ipaddress.ip_address("::1")
+        )
+        if in_scope:
             return
+
         raise OutOfScopeError(
             f"Target '{host}' is outside localhost scope. "
-            "dolphin_pen only scans 127.0.0.0/8 and ::1."
+            "dolphin_pen only scans 127.0.0.0/8, ::1, and 'localhost'."
         )
-
-
-# ---------------------------------------------------------------------------
-# RateLimiter
-# ---------------------------------------------------------------------------
-
-
-class RateLimiter:
-    """Token-bucket rate limiter for outbound requests.
-
-    Tokens are replenished at ``rate`` per second up to a maximum bucket
-    size of ``rate``.  Callers :py:meth:`acquire` one token at a time;
-    if the bucket is empty, the coroutine sleeps until the next token
-    becomes available.
-
-    Args:
-        rate: Maximum requests per second (and maximum bucket size).
-    """
-
-    def __init__(self, rate: int = 10) -> None:
-        """Initialise the token bucket with *rate* tokens/second."""
-        self._rate = rate
-        self._tokens: float = float(rate)
-        self._last_refill: float = asyncio.get_event_loop().time()
-        self._lock = asyncio.Lock()
-
-    async def acquire(self) -> None:
-        """Wait until a token is available and consume it.
-
-        Refills the bucket based on elapsed wall-clock time before each
-        check.  If no token is currently available, sleeps for the
-        fractional number of seconds needed to generate the next one.
-        """
-        async with self._lock:
-            now = asyncio.get_event_loop().time()
-            elapsed = now - self._last_refill
-            self._tokens = min(
-                float(self._rate),
-                self._tokens + elapsed * self._rate,
-            )
-            self._last_refill = now
-
-            if self._tokens < 1.0:
-                wait_time = (1.0 - self._tokens) / self._rate
-                await asyncio.sleep(wait_time)
-                self._tokens = 0.0
-            else:
-                self._tokens -= 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +156,27 @@ class ScanConfig(BaseModel):
     rate_limit: int = 10
     out_format: str = "md"
     timeout: int = 300
+
+
+@dataclass
+class _ExploitOutcome:
+    """Result of probing one service with one exploit (internal use).
+
+    Attributes:
+        exploit: The exploit that produced the outcome.
+        finding_id: The finding the resulting attempt should be linked to, or
+            ``None`` when there is no finding to attach it to.
+        result: The :class:`ExploitResult` (a placeholder when *executed* is
+            ``False``).
+        executed: ``True`` only when ``exploit.execute`` actually ran (i.e. the
+            exploit was auto-eligible); ``False`` for manual-confirmation
+            placeholders.
+    """
+
+    exploit: Exploit
+    finding_id: str | None
+    result: ExploitResult
+    executed: bool
 
 
 # ---------------------------------------------------------------------------
@@ -290,9 +286,7 @@ class ScanOrchestrator:
         Returns:
             The newly created :class:`FindingORM` (not yet flushed).
         """
-        from sqlalchemy.orm import Session as _Session  # local import avoids cycle
-
-        assert isinstance(session, _Session)
+        assert isinstance(session, Session)
 
         orm = FindingORM(
             id=str(uuid4()),
@@ -328,9 +322,7 @@ class ScanOrchestrator:
         Returns:
             The newly created :class:`ExploitAttemptORM` (not yet flushed).
         """
-        from sqlalchemy.orm import Session as _Session
-
-        assert isinstance(session, _Session)
+        assert isinstance(session, Session)
 
         outcome: str
         if result.error:
@@ -385,6 +377,7 @@ class ScanOrchestrator:
 
         Raises:
             OutOfScopeError: If the target is outside localhost scope.
+            ScanTimeoutError: If the scan exceeds ``config.timeout`` seconds.
         """
         ScopeGuard.validate(target)
 
@@ -396,36 +389,76 @@ class ScanOrchestrator:
             session_id=session_id,
             target=str(target),
             exploit_mode=self.config.exploit_mode.value,
+            timeout=self.config.timeout,
+            rate_limit=self.config.rate_limit,
         )
 
-        # ----------------------------------------------------------------
-        # 1. Create session record
-        # ----------------------------------------------------------------
+        # Create the session row up front so a timeout or crash still leaves a
+        # record we can mark as failed.
         with get_session(self._engine) as db:
-            scan_session = ScanSessionORM(
-                id=session_id,
-                target=str(target),
-                started_at=started_at,
-                finished_at=None,
-                status="running",
+            db.add(
+                ScanSessionORM(
+                    id=session_id,
+                    target=str(target),
+                    started_at=started_at,
+                    finished_at=None,
+                    status="running",
+                )
             )
-            db.add(scan_session)
             db.commit()
-            db.refresh(scan_session)
 
-        # ----------------------------------------------------------------
-        # 2. Determine active scanners
-        # ----------------------------------------------------------------
+        # Throttle every outbound request for the duration of this scan.  The
+        # limiter lives in a context var, so the scanner/exploit tasks spawned
+        # below inherit it automatically.
+        set_active_rate_limiter(self._rate_limiter)
+        try:
+            return await asyncio.wait_for(
+                self._run_scan(session_id, target, started_at),
+                timeout=self.config.timeout,
+            )
+        except TimeoutError as exc:
+            log.warning(
+                "orchestrator.run.timeout",
+                session_id=session_id,
+                target=str(target),
+                timeout=self.config.timeout,
+            )
+            self._finalize_session(
+                session_id, datetime.now(tz=UTC), status="error"
+            )
+            raise ScanTimeoutError(
+                f"Scan of {target} exceeded the {self.config.timeout}s time limit"
+            ) from exc
+        finally:
+            set_active_rate_limiter(None)
+
+    async def _run_scan(
+        self,
+        session_id: str,
+        target: Target,
+        started_at: datetime,
+    ) -> ScanSessionORM:
+        """Run discovery, scanning, persistence, and exploits for one session.
+
+        Split out from :meth:`run` so the whole pipeline can be wrapped in a
+        single :func:`asyncio.wait_for` timeout.
+
+        Args:
+            session_id: UUID of the already-created session row.
+            target: The (already scope-validated) scan target.
+            started_at: When the session began (for synthetic finalisation).
+
+        Returns:
+            The completed :class:`ScanSessionORM`.
+        """
         active_scanners = self._active_scanners()
-        scanner_names = [
-            s.name
-            for s in active_scanners
-        ]
-        log.debug("orchestrator.scanners", session_id=session_id, scanners=scanner_names)
+        log.debug(
+            "orchestrator.scanners",
+            session_id=session_id,
+            scanners=[s.name for s in active_scanners],
+        )
 
-        # ----------------------------------------------------------------
-        # 3. Port scan first to discover services
-        # ----------------------------------------------------------------
+        # --- Port scan first to discover services ---
         port_scanner = PortScanner()
         try:
             services: list[Service] = await port_scanner.discover(target)
@@ -438,17 +471,14 @@ class ScanOrchestrator:
             services = []
 
         log.info(
-            "orchestrator.discovered",
-            session_id=session_id,
-            services=len(services),
+            "orchestrator.discovered", session_id=session_id, services=len(services)
         )
 
-        # ----------------------------------------------------------------
-        # 4. Fan out remaining scanners across all services
-        # ----------------------------------------------------------------
+        # --- Fan out remaining scanners across all services ---
         all_findings: list[RawFinding] = []
-
-        non_port_scanners = [s for s in active_scanners if not isinstance(s, PortScanner)]
+        non_port_scanners = [
+            s for s in active_scanners if not isinstance(s, PortScanner)
+        ]
 
         if services and non_port_scanners:
             scan_tasks = [
@@ -476,9 +506,11 @@ class ScanOrchestrator:
                 else:
                     all_findings.extend(result)
 
-        # Also include port scanner scan() findings for each discovered service
-        port_scan_tasks = [port_scanner.scan(svc) for svc in services]
-        port_scan_results = await asyncio.gather(*port_scan_tasks, return_exceptions=True)
+        # Port scanner scan() findings for each discovered service.
+        port_scan_results = await asyncio.gather(
+            *[port_scanner.scan(svc) for svc in services],
+            return_exceptions=True,
+        )
         for result in port_scan_results:
             if isinstance(result, BaseException):
                 log.warning(
@@ -495,62 +527,85 @@ class ScanOrchestrator:
             count=len(all_findings),
         )
 
-        # ----------------------------------------------------------------
-        # 5. Persist findings to DB
-        # ----------------------------------------------------------------
-        finding_orm_ids: list[tuple[FindingORM, RawFinding]] = []
-
+        # --- Persist findings ---
+        finding_refs: list[tuple[str, RawFinding]] = []
         with get_session(self._engine) as db:
+            orms: list[FindingORM] = []
             for finding in all_findings:
                 orm = self._persist_finding(session_id, finding, db)
-                finding_orm_ids.append((orm, finding))
+                orms.append(orm)
             db.commit()
-            # Refresh to get DB-assigned values
-            for orm, _ in finding_orm_ids:
+            for orm in orms:
                 db.refresh(orm)
-            persisted_ids = [orm.id for orm, _ in finding_orm_ids]
+            # Pair the DB id with the original finding; ids are detach-safe.
+            finding_refs = [
+                (orm.id, raw) for orm, raw in zip(orms, all_findings, strict=True)
+            ]
 
         log.debug(
             "orchestrator.findings_persisted",
             session_id=session_id,
-            count=len(persisted_ids),
+            count=len(finding_refs),
         )
 
-        # ----------------------------------------------------------------
-        # 6. Exploit phase
-        # ----------------------------------------------------------------
+        # --- Exploit phase ---
         if self.config.exploit_mode != ExploitMode.NONE and services:
             await self._run_exploits(
                 session_id=session_id,
                 services=services,
-                finding_orm_map=finding_orm_ids,
+                finding_refs=finding_refs,
             )
 
-        # ----------------------------------------------------------------
-        # 7. Mark session complete
-        # ----------------------------------------------------------------
-        finished_at = datetime.now(tz=UTC)
-        with get_session(self._engine) as db:
-            from sqlalchemy import select
-
-            row = db.scalar(
-                select(ScanSessionORM).where(ScanSessionORM.id == session_id)
-            )
-            if row is not None:
-                row.status = "complete"
-                row.finished_at = finished_at
-                db.commit()
-                db.refresh(row)
-                completed_session = row
-
+        # --- Mark session complete ---
+        completed = self._finalize_session(
+            session_id, datetime.now(tz=UTC), status="complete"
+        )
         log.info(
             "orchestrator.run.complete",
             session_id=session_id,
             findings=len(all_findings),
             status="complete",
         )
+        return completed
 
-        return completed_session
+    def _finalize_session(
+        self,
+        session_id: str,
+        finished_at: datetime,
+        status: str,
+    ) -> ScanSessionORM:
+        """Set *status* / *finished_at* on the session row and return it.
+
+        Args:
+            session_id: UUID of the session to finalise.
+            finished_at: Completion timestamp.
+            status: Terminal status (``"complete"`` or ``"error"``).
+
+        Returns:
+            The refreshed, detached :class:`ScanSessionORM`.  If the row is
+            unexpectedly missing, a synthetic instance carrying the known
+            fields is returned so callers always receive a usable object
+            (this also avoids the previous ``UnboundLocalError`` failure mode).
+        """
+        with get_session(self._engine) as db:
+            row = db.scalar(
+                select(ScanSessionORM).where(ScanSessionORM.id == session_id)
+            )
+            if row is None:
+                log.error("orchestrator.session_missing", session_id=session_id)
+                return ScanSessionORM(
+                    id=session_id,
+                    target="",
+                    started_at=finished_at,
+                    finished_at=finished_at,
+                    status=status,
+                )
+            row.status = status
+            row.finished_at = finished_at
+            db.commit()
+            db.refresh(row)
+            db.expunge(row)
+            return row
 
     # ------------------------------------------------------------------
     # Exploit runner
@@ -560,116 +615,156 @@ class ScanOrchestrator:
         self,
         session_id: str,
         services: list[Service],
-        finding_orm_map: list[tuple[FindingORM, RawFinding]],
+        finding_refs: list[tuple[str, RawFinding]],
     ) -> None:
-        """Run applicable exploits against all discovered services.
+        """Run applicable exploits against all discovered services concurrently.
 
-        For each :class:`~dolphin_pen.exploits.base.Exploit` in
-        :attr:`ALL_EXPLOITS`:
+        For each ``(exploit, service)`` pair:
 
-        * Calls ``exploit.check(service)``; skips services where ``False``.
-        * If ``safe_to_auto = True`` (and ``exploit_mode == AUTO``), runs
-          ``exploit.execute(service)`` and persists an
-          :class:`~dolphin_pen.store.models.ExploitAttemptORM`.
-        * Otherwise, logs "manual confirmation required" and stores the
-          attempt record with outcome ``"fail"`` (not run).
+        * Calls ``exploit.check(service)``; skips pairs where it returns
+          ``False`` or raises.
+        * If the exploit is ``safe_to_auto`` and ``exploit_mode == AUTO``, runs
+          ``exploit.execute(service)``; on success the linked finding is marked
+          ``exploited = True``.
+        * Otherwise records a manual-confirmation placeholder attempt.
+
+        The network-bound ``check`` / ``execute`` calls run concurrently (gated
+        globally by the active rate limiter); the resulting attempts are then
+        persisted in a single sequential DB transaction.  Each attempt links to
+        a finding **for the same service** rather than to the first finding of
+        the whole session.
 
         Args:
             session_id: UUID string of the parent scan session.
-            services: List of discovered services to probe.
-            finding_orm_map: Pairs of persisted :class:`FindingORM` and the
-                original :class:`~dolphin_pen.modules.base.RawFinding` (used to
-                link exploit attempts to findings).
+            services: Discovered services to probe.
+            finding_refs: ``(finding_id, RawFinding)`` pairs used to map each
+                service to a representative finding.
         """
         exploits = self._active_exploits()
 
-        # Use the first finding ORM as a parent, or create a synthetic one
-        # per exploit attempt when no findings are linked.
-        default_finding_id: str | None = (
-            finding_orm_map[0][0].id if finding_orm_map else None
+        # Map each service to a representative finding (the port-scan finding
+        # carries host/port in its evidence) so attempts link to the right
+        # service instead of always to the first finding.
+        finding_by_service: dict[tuple[str, int], str] = {}
+        for finding_id, raw in finding_refs:
+            evidence = raw.evidence or {}
+            host = evidence.get("host")
+            port = evidence.get("port")
+            if host is not None and port is not None:
+                finding_by_service.setdefault((str(host), int(port)), finding_id)
+        fallback_finding_id: str | None = (
+            finding_refs[0][0] if finding_refs else None
         )
 
-        for exploit in exploits:
-            for service in services:
-                try:
-                    applicable = await exploit.check(service)
-                except Exception as exc:  # noqa: BLE001
-                    log.warning(
-                        "orchestrator.exploit_check_error",
-                        session_id=session_id,
-                        exploit=exploit.name,
-                        service=f"{service.host}:{service.port}",
-                        error=str(exc),
-                    )
-                    continue
-
-                if not applicable:
-                    continue
-
-                exploit_name: str = exploit.name
-
-                if not exploit.safe_to_auto or self.config.exploit_mode != ExploitMode.AUTO:
-                    log.info(
-                        "orchestrator.exploit_manual",
-                        session_id=session_id,
-                        exploit=exploit_name,
-                        service=f"{service.host}:{service.port}",
-                        message="manual confirmation required",
-                    )
-                    # Persist a placeholder exploit attempt with outcome "fail"
-                    if default_finding_id is not None:
-                        not_run_result = ExploitResult(
-                            success=False,
-                            output="Manual confirmation required — not executed automatically.",
-                        )
-                        with get_session(self._engine) as db:
-                            self._persist_exploit_attempt(
-                                finding_id=default_finding_id,
-                                exploit=exploit,
-                                result=not_run_result,
-                                session=db,
-                            )
-                            db.commit()
-                    continue
-
-                # --- auto-run safe exploit ---
-                log.info(
-                    "orchestrator.exploit_run",
+        async def _attempt(
+            exploit: Exploit, service: Service
+        ) -> _ExploitOutcome | None:
+            svc_label = f"{service.host}:{service.port}"
+            try:
+                applicable = await exploit.check(service)
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "orchestrator.exploit_check_error",
                     session_id=session_id,
-                    exploit=exploit_name,
-                    service=f"{service.host}:{service.port}",
+                    exploit=exploit.name,
+                    service=svc_label,
+                    error=str(exc),
                 )
+                return None
 
-                try:
-                    result = await exploit.execute(service)
-                except Exception as exc:  # noqa: BLE001
-                    log.warning(
-                        "orchestrator.exploit_execute_error",
-                        session_id=session_id,
-                        exploit=exploit_name,
-                        service=f"{service.host}:{service.port}",
-                        error=str(exc),
-                    )
-                    result = ExploitResult(
+            if not applicable:
+                return None
+
+            finding_id = finding_by_service.get(
+                (service.host, service.port), fallback_finding_id
+            )
+            auto = (
+                exploit.safe_to_auto
+                and self.config.exploit_mode == ExploitMode.AUTO
+            )
+
+            if not auto:
+                log.info(
+                    "orchestrator.exploit_manual",
+                    session_id=session_id,
+                    exploit=exploit.name,
+                    service=svc_label,
+                    message="manual confirmation required",
+                )
+                return _ExploitOutcome(
+                    exploit=exploit,
+                    finding_id=finding_id,
+                    result=ExploitResult(
                         success=False,
-                        error=str(exc),
-                        output="",
-                    )
-
-                log.info(
-                    "orchestrator.exploit_result",
-                    session_id=session_id,
-                    exploit=exploit_name,
-                    service=f"{service.host}:{service.port}",
-                    success=result.success,
+                        output=(
+                            "Manual confirmation required — "
+                            "not executed automatically."
+                        ),
+                    ),
+                    executed=False,
                 )
 
-                if default_finding_id is not None:
-                    with get_session(self._engine) as db:
-                        self._persist_exploit_attempt(
-                            finding_id=default_finding_id,
-                            exploit=exploit,
-                            result=result,
-                            session=db,
+            log.info(
+                "orchestrator.exploit_run",
+                session_id=session_id,
+                exploit=exploit.name,
+                service=svc_label,
+            )
+            try:
+                result = await exploit.execute(service)
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "orchestrator.exploit_execute_error",
+                    session_id=session_id,
+                    exploit=exploit.name,
+                    service=svc_label,
+                    error=str(exc),
+                )
+                result = ExploitResult(success=False, error=str(exc), output="")
+
+            log.info(
+                "orchestrator.exploit_result",
+                session_id=session_id,
+                exploit=exploit.name,
+                service=svc_label,
+                success=result.success,
+            )
+            return _ExploitOutcome(
+                exploit=exploit,
+                finding_id=finding_id,
+                result=result,
+                executed=True,
+            )
+
+        # Probe concurrently; exceptions are handled inside ``_attempt``.
+        outcomes = await asyncio.gather(
+            *[_attempt(e, s) for e in exploits for s in services]
+        )
+
+        # Persist sequentially — SQLite handles concurrent readers far better
+        # than concurrent writers.
+        marked_exploited: set[str] = set()
+        with get_session(self._engine) as db:
+            for outcome in outcomes:
+                if outcome is None or outcome.finding_id is None:
+                    continue
+                self._persist_exploit_attempt(
+                    finding_id=outcome.finding_id,
+                    exploit=outcome.exploit,
+                    result=outcome.result,
+                    session=db,
+                )
+                if (
+                    outcome.executed
+                    and outcome.result.success
+                    and outcome.finding_id not in marked_exploited
+                ):
+                    finding_row = db.scalar(
+                        select(FindingORM).where(
+                            FindingORM.id == outcome.finding_id
                         )
-                        db.commit()
+                    )
+                    if finding_row is not None:
+                        finding_row.exploited = True
+                    marked_exploited.add(outcome.finding_id)
+            db.commit()

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from typing import Any
 
 import httpx
 import structlog
 
+# Re-exported so tests can patch ``dolphin_pen.modules.http_api.run_tool`` /
+# ``tool_available`` while the single implementation lives in engine.subprocess.
+from dolphin_pen.engine.ratelimit import request_event_hooks
+from dolphin_pen.engine.subprocess import run_tool, tool_available
 from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
@@ -19,44 +22,19 @@ from dolphin_pen.modules.base import (
     Target,
 )
 
-__all__ = ["HttpApiScanner"]
+__all__ = ["HttpApiScanner", "run_tool", "tool_available"]
 
 log = structlog.get_logger(__name__)
 
-# ---------------------------------------------------------------------------
-# Subprocess helpers (SKILLS.md pattern)
-# ---------------------------------------------------------------------------
 
+def _throttled_client(**kwargs: Any) -> httpx.AsyncClient:
+    """Build an ``AsyncClient`` that respects the active scan rate limiter.
 
-async def run_tool(args: list[str], timeout: int = 60) -> tuple[int, str, str]:
-    """Run an external tool as a subprocess.
-
-    Args:
-        args: Command and arguments to execute.
-        timeout: Maximum seconds to wait before killing the process.
-
-    Returns:
-        A tuple of ``(returncode, stdout, stderr)``.
-
-    Raises:
-        asyncio.TimeoutError: When the process exceeds *timeout* seconds.
+    Outbound requests are throttled by whichever :class:`RateLimiter` the
+    orchestrator activated for the current scan; outside a scan no throttling
+    is applied.
     """
-    proc = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except TimeoutError:
-        proc.kill()
-        raise
-    return proc.returncode or 0, stdout.decode(), stderr.decode()
-
-
-def tool_available(name: str) -> bool:
-    """Return ``True`` if *name* is found on ``$PATH``."""
-    return shutil.which(name) is not None
+    return httpx.AsyncClient(event_hooks=request_event_hooks(), **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -134,7 +112,7 @@ class HttpApiScanner(Scanner):
             (f"http://{target.host}:{target.port}/", Protocol.HTTP),
             (f"https://{target.host}:{target.port}/", Protocol.HTTPS),
         ]
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0,
             follow_redirects=True,
             verify=False,  # self-signed certs on localhost are common
@@ -234,7 +212,7 @@ class HttpApiScanner(Scanner):
             "/v1/openapi.json",
         ]
         findings: list[RawFinding] = []
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0, follow_redirects=True, verify=False
         ) as client:
             for path in paths:
@@ -278,7 +256,7 @@ class HttpApiScanner(Scanner):
         """
         paths = ["/api/users", "/users", "/admin", "/api/admin"]
         findings: list[RawFinding] = []
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0, follow_redirects=True, verify=False
         ) as client:
             for path in paths:
@@ -408,7 +386,7 @@ class HttpApiScanner(Scanner):
             "Access-Control-Request-Headers": "Authorization",
         }
 
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0, follow_redirects=True, verify=False
         ) as client:
             # --- wildcard with credentials ---
@@ -514,7 +492,7 @@ class HttpApiScanner(Scanner):
             url = f"{base_url}{probe_path}"
             got_429 = False
             try:
-                async with httpx.AsyncClient(
+                async with _throttled_client(
                     timeout=10.0, follow_redirects=True, verify=False
                 ) as client:
                     responses = await asyncio.gather(
@@ -572,7 +550,7 @@ class HttpApiScanner(Scanner):
         payload = {"id": 1, "role": "admin", "is_admin": True}
         findings: list[RawFinding] = []
 
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0, follow_redirects=True, verify=False
         ) as client:
             for path in probe_paths:
@@ -633,7 +611,7 @@ class HttpApiScanner(Scanner):
         probe_ids = [2, 3, 0, -1]
         findings: list[RawFinding] = []
 
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0, follow_redirects=True, verify=False
         ) as client:
             for path_template in idor_paths:
@@ -702,7 +680,7 @@ class HttpApiScanner(Scanner):
         url = f"{base_url}/"
         findings: list[RawFinding] = []
 
-        async with httpx.AsyncClient(
+        async with _throttled_client(
             timeout=10.0, follow_redirects=True, verify=False
         ) as client:
             try:

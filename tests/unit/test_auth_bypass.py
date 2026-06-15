@@ -409,9 +409,13 @@ def test_jwt_brute_safe_to_auto_true() -> None:
 
 
 def test_default_creds_safe_to_auto_false() -> None:
-    """DefaultCredsExploit must have safe_to_auto=False and risk_class=DESTRUCTIVE."""
+    """DefaultCredsExploit submits real credentials → safe_to_auto=False, risk_class=MANUAL.
+
+    Per RiskClass, "sending real credentials" is precisely the MANUAL case
+    (DESTRUCTIVE is reserved for data-modifying exploits).
+    """
     assert DefaultCredsExploit.safe_to_auto is False
-    assert DefaultCredsExploit.risk_class == RiskClass.DESTRUCTIVE
+    assert DefaultCredsExploit.risk_class == RiskClass.MANUAL
 
 
 def test_exploit_names() -> None:

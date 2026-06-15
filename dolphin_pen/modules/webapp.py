@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 import structlog
 
+from dolphin_pen.engine.ratelimit import request_event_hooks
 from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
@@ -21,6 +22,11 @@ from dolphin_pen.modules.base import (
 __all__ = ["WebAppScanner"]
 
 log = structlog.get_logger(__name__)
+
+
+def _throttled_client(**kwargs: Any) -> httpx.AsyncClient:
+    """Build an ``AsyncClient`` that respects the active scan rate limiter."""
+    return httpx.AsyncClient(event_hooks=request_event_hooks(), **kwargs)
 
 _DEFAULT_TIMEOUT = 10.0
 _ZAP_SPIDER_TIMEOUT = 60
@@ -312,7 +318,7 @@ async def _run_zap_scan(target_url: str) -> list[RawFinding]:
 
     # --- async reachability check -------------------------------------------
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
+        async with _throttled_client(timeout=5.0) as client:
             await client.get(f"{zap_base}/JSON/core/view/version/")
     except (httpx.ConnectError, httpx.TimeoutException) as exc:
         log.info("webapp.zap.not_running", zap_base=zap_base, error=str(exc))
@@ -425,7 +431,7 @@ class WebAppScanner(Scanner):
         log.debug("webapp.discover.start", url=url)
 
         try:
-            async with httpx.AsyncClient(timeout=_DEFAULT_TIMEOUT) as client:
+            async with _throttled_client(timeout=_DEFAULT_TIMEOUT) as client:
                 resp = await client.get(url, follow_redirects=True)
             log.debug("webapp.discover.ok", url=url, status=resp.status_code)
             return [Service(host=target.host, port=target.port, protocol=Protocol.HTTP)]
@@ -455,7 +461,7 @@ class WebAppScanner(Scanner):
         url = _target_url(service)
         log.info("webapp.scan.started", url=url)
 
-        async with httpx.AsyncClient(timeout=_DEFAULT_TIMEOUT) as client:
+        async with _throttled_client(timeout=_DEFAULT_TIMEOUT) as client:
             results = await asyncio.gather(
                 _check_clickjacking(client, url),
                 _check_mime_sniffing(client, url),

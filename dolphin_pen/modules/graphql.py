@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 import structlog
 
+from dolphin_pen.engine.ratelimit import request_event_hooks
 from dolphin_pen.modules.base import (
     Protocol,
     RawFinding,
@@ -22,6 +23,11 @@ from dolphin_pen.modules.base import (
 __all__ = ["GraphQLScanner"]
 
 log = structlog.get_logger(__name__)
+
+
+def _throttled_client(**kwargs: Any) -> httpx.AsyncClient:
+    """Build an ``AsyncClient`` that respects the active scan rate limiter."""
+    return httpx.AsyncClient(event_hooks=request_event_hooks(), **kwargs)
 
 _INTROSPECTION_QUERY = """
 query IntrospectionQuery {
@@ -74,7 +80,7 @@ class GraphQLScanner(Scanner):
         base_url = f"http://{target.host}:{target.port}"
         payload = json.dumps({"query": "{__typename}"})
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with _throttled_client(timeout=15.0) as client:
             for path in self.COMMON_PATHS:
                 url = f"{base_url}{path}"
                 try:
@@ -124,7 +130,7 @@ class GraphQLScanner(Scanner):
             A flat list of all :class:`RawFinding` objects produced by the
             individual checks.
         """
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with _throttled_client(timeout=15.0) as client:
             results = await asyncio.gather(
                 self._check_introspection(client, service),
                 self._check_field_suggestions(client, service),
